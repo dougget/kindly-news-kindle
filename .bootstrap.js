@@ -77,7 +77,9 @@ function updateWranglerJsonc() {
 }
 
 function runSetupCommands() {
-    const commands = [];
+    const commands = [
+    "bun add rss-parser@^3.13.0"
+];
     
     if (commands.length === 0) {
         console.log('⊘ No setup commands to run');
