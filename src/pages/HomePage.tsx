@@ -30,7 +30,7 @@ export function HomePage() {
     }
   };
   return (
-    <KindleLayout>
+    <KindleLayout hideToolbar>
       <div className="space-y-16 md:space-y-24">
         <section className="space-y-4">
           <h2 className="text-4xl font-black leading-[1.0] uppercase tracking-tighter">Your Personal Newswire.</h2>

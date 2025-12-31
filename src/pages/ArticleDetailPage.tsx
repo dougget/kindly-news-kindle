@@ -6,15 +6,13 @@ import type { ArticleDetail } from '@shared/types';
 import { toast } from 'sonner';
 import { useReadStatusStore } from '@/hooks/use-read-status';
 import { 
-  Loader2, 
-  ExternalLink, 
-  ArrowLeft, 
-  Moon, 
-  Sun, 
-  Plus, 
-  Minus, 
-  ChevronUp, 
-  ChevronDown 
+  useToggleNightMode, 
+  useIncrementZoom, 
+  useDecrementZoom 
+} from '@/hooks/use-reader-store';
+import {
+  Loader2,
+  ExternalLink
 } from 'lucide-react';
 export function ArticleDetailPage() {
   const { username, articleId } = useParams();
@@ -23,9 +21,10 @@ export function ArticleDetailPage() {
   const url = searchParams.get('url');
   const [article, setArticle] = useState<ArticleDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [zoomLevel, setZoomLevel] = useState(() => parseFloat(localStorage.getItem('kindly_zoom') || '1.25'));
-  const [isNightMode, setIsNightMode] = useState(() => localStorage.getItem('kindly_night') === 'true');
   const markAsRead = useReadStatusStore(s => s.markAsRead);
+  const toggleNightMode = useToggleNightMode();
+  const incrementZoom = useIncrementZoom();
+  const decrementZoom = useDecrementZoom();
   useEffect(() => {
     if (!url) return;
     const fetchArticle = async () => {
@@ -43,45 +42,34 @@ export function ArticleDetailPage() {
     fetchArticle();
     window.scrollTo(0, 0);
   }, [url, articleId, markAsRead]);
-  useEffect(() => {
-    document.documentElement.style.setProperty('--reader-font-size', `${zoomLevel}rem`);
-    localStorage.setItem('kindly_zoom', zoomLevel.toString());
-  }, [zoomLevel]);
-  useEffect(() => {
-    if (isNightMode) {
-      document.body.classList.add('kindle-night-mode');
-    } else {
-      document.body.classList.remove('kindle-night-mode');
-    }
-    localStorage.setItem('kindly_night', isNightMode.toString());
-  }, [isNightMode]);
-  const handleScroll = (direction: 'up' | 'down') => {
+  const handlePageScroll = (direction: 'up' | 'down') => {
     const scrollAmount = window.innerHeight * 0.8;
     window.scrollBy({ top: direction === 'down' ? scrollAmount : -scrollAmount, behavior: 'auto' });
-  };
-  const handleZoom = (type: 'in' | 'out') => {
-    setZoomLevel(prev => {
-      const next = type === 'in' ? prev + 0.2 : prev - 0.2;
-      return Math.min(Math.max(next, 1.0), 2.2);
-    });
   };
   const handleBack = useCallback(() => {
     navigate(`/${username}`);
   }, [navigate, username]);
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowDown') handleScroll('down');
-      if (e.key === 'ArrowUp') handleScroll('up');
-      if (e.key === '+' || e.key === '=') handleZoom('in');
-      if (e.key === '-' || e.key === '_') handleZoom('out');
+      if (e.key === 'ArrowDown') handlePageScroll('down');
+      if (e.key === 'ArrowUp') handlePageScroll('up');
+      if (e.key === '+' || e.key === '=') incrementZoom();
+      if (e.key === '-' || e.key === '_') decrementZoom();
       if (e.key === 'b' || e.key === 'Escape') handleBack();
-      if (e.key === 'n') setIsNightMode(prev => !prev);
+      if (e.key === 'n') toggleNightMode();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleBack]);
+  }, [handleBack, incrementZoom, decrementZoom, toggleNightMode]);
   return (
-    <KindleLayout hideHeader hideFooter>
+    <KindleLayout 
+      hideHeader 
+      hideFooter 
+      showBack 
+      showZoom
+      onPageUp={() => handlePageScroll('up')}
+      onPageDown={() => handlePageScroll('down')}
+    >
       <div className="max-w-2xl mx-auto pt-4 pb-20 overflow-visible">
         {loading ? (
           <div className="text-center py-32 space-y-6 flex flex-col items-center">
@@ -100,16 +88,16 @@ export function ArticleDetailPage() {
           <article className="space-y-12">
             <header className="space-y-6 border-b-8 border-black pb-8">
               <div className="text-[10px] font-black uppercase tracking-widest opacity-70">
-                {article.sourceTitle} • {new Date(article.pubDate).toLocaleDateString()}
+                {article.sourceTitle} �� {new Date(article.pubDate).toLocaleDateString()}
               </div>
               <h1 className="text-4xl font-black leading-tight uppercase tracking-tighter">
                 {article.title}
               </h1>
             </header>
             <div className="reading-text prose prose-neutral max-w-none prose-img:border-4 prose-img:border-black prose-p:mb-8 prose-headings:uppercase prose-headings:font-black prose-headings:tracking-tighter prose-li:mb-2 prose-ul:list-disc prose-ol:list-decimal">
-              <div 
+              <div
                 style={{ fontSize: 'var(--reader-font-size)' }}
-                dangerouslySetInnerHTML={{ __html: article.content }} 
+                dangerouslySetInnerHTML={{ __html: article.content }}
               />
             </div>
             <footer className="pt-12 border-t-8 border-black text-center mb-20">
@@ -121,27 +109,6 @@ export function ArticleDetailPage() {
           </article>
         )}
       </div>
-      {/* Reader Toolbar */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t-4 border-black z-50 flex h-20 safe-area-bottom pb-4">
-        <button onClick={handleBack} className="flex-1 flex items-center justify-center border-r-2 border-black hover:bg-black hover:text-white transition-none active:bg-black active:text-white" aria-label="Back">
-          <ArrowLeft size={24} />
-        </button>
-        <button onClick={() => setIsNightMode(!isNightMode)} className="flex-1 flex items-center justify-center border-r-2 border-black hover:bg-black hover:text-white transition-none active:bg-black active:text-white" aria-label="Toggle Night Mode">
-          {isNightMode ? <Sun size={24} /> : <Moon size={24} />}
-        </button>
-        <button onClick={() => handleZoom('out')} className="flex-1 flex items-center justify-center border-r-2 border-black hover:bg-black hover:text-white transition-none active:bg-black active:text-white" aria-label="Zoom Out">
-          <Minus size={24} />
-        </button>
-        <button onClick={() => handleZoom('in')} className="flex-1 flex items-center justify-center border-r-2 border-black hover:bg-black hover:text-white transition-none active:bg-black active:text-white" aria-label="Zoom In">
-          <Plus size={24} />
-        </button>
-        <button onClick={() => handleScroll('up')} className="flex-1 flex items-center justify-center border-r-2 border-black hover:bg-black hover:text-white transition-none active:bg-black active:text-white" aria-label="Page Up">
-          <ChevronUp size={24} />
-        </button>
-        <button onClick={() => handleScroll('down')} className="flex-1 flex items-center justify-center hover:bg-black hover:text-white transition-none active:bg-black active:text-white" aria-label="Page Down">
-          <ChevronDown size={24} />
-        </button>
-      </nav>
     </KindleLayout>
   );
 }

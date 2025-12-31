@@ -45,6 +45,15 @@ export function UserFeedPage() {
     loadArticles();
     window.scrollTo(0, 0);
   }, [username, loadFeeds, loadArticles]);
+
+  const handlePageScroll = (direction: 'up' | 'down') => {
+    const scrollAmount = window.innerHeight * 0.8;
+    window.scrollBy({ 
+      top: direction === 'down' ? scrollAmount : -scrollAmount, 
+      behavior: 'auto' 
+    });
+  };
+
   const performAddFeed = async (url: string, title: string) => {
     try {
       setAddingFeed(true);
@@ -83,7 +92,10 @@ export function UserFeedPage() {
     navigate('/');
   };
   return (
-    <KindleLayout>
+    <KindleLayout 
+      onPageUp={() => handlePageScroll('up')}
+      onPageDown={() => handlePageScroll('down')}
+    >
       <div className="space-y-10">
         <div className="flex justify-between items-center border-b-4 border-black pb-4">
           <h2 className="text-2xl font-black uppercase tracking-tighter">{username}'s Portal</h2>

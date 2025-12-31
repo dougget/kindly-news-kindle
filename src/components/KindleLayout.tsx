@@ -1,14 +1,41 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
+import { KindleToolbar } from './KindleToolbar';
+import { useIsNightMode, useZoomLevel } from '@/hooks/use-reader-store';
 interface KindleLayoutProps {
   children: React.ReactNode;
   showBack?: boolean;
   hideHeader?: boolean;
   hideFooter?: boolean;
+  hideToolbar?: boolean;
+  onPageUp?: () => void;
+  onPageDown?: () => void;
+  showZoom?: boolean;
 }
-export function KindleLayout({ children, showBack, hideHeader = false, hideFooter = false }: KindleLayoutProps) {
+export function KindleLayout({ 
+  children, 
+  showBack, 
+  hideHeader = false, 
+  hideFooter = false,
+  hideToolbar = false,
+  onPageUp,
+  onPageDown,
+  showZoom = false
+}: KindleLayoutProps) {
   const navigate = useNavigate();
+  const isNightMode = useIsNightMode();
+  const zoomLevel = useZoomLevel();
+  useEffect(() => {
+    if (isNightMode) {
+      document.body.classList.add('kindle-night-mode');
+    } else {
+      document.body.classList.remove('kindle-night-mode');
+    }
+  }, [isNightMode]);
+  useEffect(() => {
+    document.documentElement.style.setProperty('--reader-font-size', `${zoomLevel}rem`);
+  }, [zoomLevel]);
   return (
     <div className="min-h-screen bg-white text-black font-sans selection:bg-black selection:text-white overflow-visible">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -30,7 +57,7 @@ export function KindleLayout({ children, showBack, hideHeader = false, hideFoote
             )}
           </header>
         )}
-        <main className={`max-w-2xl mx-auto overflow-visible ${hideHeader ? 'py-4' : 'py-8 md:py-10 lg:py-12'}`}>
+        <main className={`max-w-2xl mx-auto overflow-visible ${hideHeader ? 'py-4' : 'py-8 md:py-10 lg:py-12'} ${!hideToolbar ? 'pb-32' : ''}`}>
           {children}
         </main>
         {!hideFooter && (
@@ -41,6 +68,14 @@ export function KindleLayout({ children, showBack, hideHeader = false, hideFoote
           </footer>
         )}
       </div>
+      {!hideToolbar && (
+        <KindleToolbar 
+          onBack={showBack ? () => navigate(-1) : undefined}
+          onPageUp={onPageUp}
+          onPageDown={onPageDown}
+          showZoom={showZoom}
+        />
+      )}
     </div>
   );
 }
