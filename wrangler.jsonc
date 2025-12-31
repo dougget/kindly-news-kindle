@@ -4,7 +4,7 @@
  */
  {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "vite-cf-do-runner",
+	"name": "kindly-news-wpborlifvk5m5slmnhyb_",
 	"main": "worker/index.ts",
 	"compatibility_date": "2025-04-24",
 	"assets": {
