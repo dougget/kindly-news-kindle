@@ -49,7 +49,7 @@ export function LandingPage() {
             <div className="space-y-2">
               <div className="flex justify-between items-center">
                 <label className="text-[10px] font-bold uppercase tracking-widest opacity-60">Password</label>
-                <Link to="/forgot-password" size="sm" className="text-[10px] font-bold uppercase underline hover:bg-black hover:text-white px-1">
+                <Link to="/forgot-password" className="text-[10px] font-bold uppercase underline hover:bg-black hover:text-white px-1">
                   Forgot?
                 </Link>
               </div>
