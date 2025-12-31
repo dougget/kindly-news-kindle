@@ -49,4 +49,7 @@
   .kindle-night-mode img {
     filter: invert(1) hue-rotate(180deg); /* Re-invert images to look normal */
   }
+  .kindle-night-mode .KindleToolbar svg {
+    filter: invert(1) hue-rotate(180deg); /* Re-invert toolbar icons to look normal */
+  }
 }
