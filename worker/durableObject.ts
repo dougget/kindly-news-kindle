@@ -135,12 +135,55 @@ export class GlobalDurableObject extends DurableObject {
   }
   async getArticleContent(url: string): Promise<ArticleDetail> {
     const response = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Kindle/Reader' },
-      signal: AbortSignal.timeout(8000)
+      headers: { 
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Accept-Encoding': 'gzip, deflate, br',
+        'DNT': '1',
+        'Connection': 'keep-alive',
+        'Upgrade-Insecure-Requests': '1',
+        'Sec-Fetch-Dest': 'document',
+        'Sec-Fetch-Mode': 'navigate',
+        'Sec-Fetch-Site': 'none',
+        'Sec-Fetch-User': '?1',
+        'Cache-Control': 'max-age=0'
+      },
+      signal: AbortSignal.timeout(10000)
     });
     const html = await response.text();
     const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    const title = titleMatch ? titleMatch[1].replace(/<[^>]*>/g, '').trim() : 'Article';
+    let title = titleMatch ? titleMatch[1].replace(/<[^>]*>/g, '').trim() : 'Article';
+    let pubDate = new Date().toISOString();
+
+    // Parse JSON-LD first
+    let jsonLdContent = '';
+    let jsonLdTitle = title;
+    let jsonLdPubDate = pubDate;
+    const jsonLdScripts = html.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
+    if (jsonLdScripts) {
+      for (const script of jsonLdScripts) {
+        try {
+          const jsonMatch = script.match(/<script[^>]*>([\s\S]*?)<\/script>/i);
+          if (jsonMatch) {
+            const jsonData = JSON.parse(jsonMatch[1]);
+            const articles = Array.isArray(jsonData) ? jsonData : [jsonData];
+            for (const art of articles) {
+              if (art['@type'] && (art['@type'] === 'NewsArticle' || art['@type'] === 'Article')) {
+                jsonLdTitle = art.headline || title;
+                jsonLdPubDate = art.datePublished || art.dateModified || pubDate;
+                jsonLdContent = (art.articleBody || '').replace(/\n\s*\n/g, '\n\n').trim();
+                if (jsonLdContent) break;
+              }
+            }
+            if (jsonLdContent) break;
+          }
+        } catch (e) {
+          // Skip invalid JSON-LD
+        }
+      }
+    }
+    
     let body = html
       .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
       .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
@@ -149,25 +192,62 @@ export class GlobalDurableObject extends DurableObject {
       .replace(/<header[\s\S]*?<\/header>/gi, '')
       .replace(/<aside[\s\S]*?<\/aside>/gi, '')
       .replace(/<svg[\s\S]*?<\/svg>/gi, '')
-      .replace(/<form[\s\S]*?<\/form>/gi, '');
-    const mainContent = body.match(/<article[^>]*>([\s\S]*?)<\/article>|<main[^>]*>([\s\S]*?)<\/main>|<div [^>]*class=["'][^"']*(content|article|post|entry-content)[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
-    let extracted = mainContent ? (mainContent[1] || mainContent[2] || mainContent[4]) : body;
+      .replace(/<form[\s\S]*?<\/form>/gi, '')
+      .replace(/<div[^>]*class=["'][^"']*(?:paywall|ab-|ad-|sponsor|promo|meter|popup|overlay)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi, '')
+      .replace(/<meter\b[^<]*(?:(?!<\/meter>)<[^<]*)*<\/meter>/gi, '');
+      
+    const mainContent = body.match(/<article[^>]*>([\s\S]*?)<\/article>|<main[^>]*>([\s\S]*?)<\/main>|<div [^>]*class=["'][^"']*(?:content|article|post|entry-content)[^"']*["'][^>]*>([\s\S]*?)<\/div>|<div[^>]*id=["'](?:story|article-body|body-content|content-body|post-body|entry-body)["'][^>]*>([\s\S]*?)<\/div>|<div[^>]*data-testid=["'][^"']*(?:article|story|body)[^"']*["'][^>]*>([\s\S]*?)<\/div>|<section[^>]*class=["'][^"']*(?:article|story|body)[^"']*["'][^>]*>([\s\S]*?)<\/section>/i);
+    let extracted = jsonLdContent || (mainContent ? (mainContent[1] || mainContent[2] || mainContent[3] || mainContent[4] || mainContent[5] || mainContent[6]) : body);
+    
+    if (!jsonLdContent) {
+      const metaDateMatch = body.match(/<meta[^>]*name=["'](?:datePublished|pubdate|article:published_time)["'][^>]*content=["']([^"']+)["']/i);
+      if(metaDateMatch) pubDate = metaDateMatch[1];
+
+      extracted = extracted
+        .replace(/class=["'][^"']*["']/gi, '')
+        .replace(/style=["'][^"']*["']/gi, '')
+        .replace(/id=["'][^"']*["']/gi, '')
+        .replace(/onclick=["'][^"']*["']/gi, '')
+        .replace(/<a [^>]*>(.*?)<\/a>/gi, '$1')
+        .replace(/<iframe[\s\S]*?<\/iframe>/gi, '');
+    }
+    
     extracted = extracted
-      .replace(/class=["'][^"']*["']/gi, '')
-      .replace(/style=["'][^"']*["']/gi, '')
-      .replace(/id=["'][^"']*["']/gi, '')
-      .replace(/onclick=["'][^"']*["']/gi, '')
-      .replace(/<a [^>]*>(.*?)<\/a>/gi, '$1')
-      .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
-      .replace(/\s\s+/g, ' ');
+      .replace(/&nbsp;/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    
+    // Kindle compatibility: ensure clean paragraph structure
+    if (!jsonLdContent) {
+      extracted = extracted.replace(/<br[^>]*>/gi, '\n').replace(/<\/p><p[^>]*>/gi, '\n\n');
+    }
+    
+    // Error detection for blocked content
+    const lowerExtracted = extracted.toLowerCase();
+    if (lowerExtracted.includes('enable javascript') || lowerExtracted.includes('adblock') ||
+        lowerExtracted.includes('ad blocker') || extracted.length < 500) {
+      return {
+        id: this.toUrlSafeBase64(this.normalizeUrl(url)),
+        title: (jsonLdTitle || title).trim(),
+        link: url,
+        pubDate: jsonLdPubDate,
+        contentSnippet: '',
+        sourceTitle: new URL(url).hostname.replace(/^www\./,''),
+        content: 'Content unavailable: site restrictions (JS/adblock/paywall). Try another article.'
+      };
+    }
+    
+    const contentSnippet = extracted.slice(0, 250).trim() + (extracted.length > 250 ? '...' : '');
+    
     return {
       id: this.toUrlSafeBase64(this.normalizeUrl(url)),
-      title: title.trim(),
+      title: (jsonLdTitle || title).trim(),
       link: url,
-      pubDate: new Date().toISOString(),
-      contentSnippet: '',
-      sourceTitle: new URL(url).hostname,
-      content: extracted.trim()
+      pubDate: jsonLdPubDate,
+      contentSnippet,
+      sourceTitle: new URL(url).hostname.replace(/^www\./,''),
+      content: extracted
     };
   }
   async createSession(username: string): Promise<string> {
