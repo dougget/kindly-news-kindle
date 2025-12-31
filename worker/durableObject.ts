@@ -13,6 +13,12 @@ export class GlobalDurableObject extends DurableObject {
       return url.trim();
     }
   }
+  // Safe base64 for Unicode and URL safety
+  private toUrlSafeBase64(str: string): string {
+    const bytes = new TextEncoder().encode(str);
+    const binString = String.fromCodePoint(...bytes);
+    return btoa(binString).replace(/[+/=]/g, (m) => ({ '+': '-', '/': '_', '=': '' }[m] || ''));
+  }
   private parseRSS(xml: string, sourceUrl: string): Article[] {
     const items: Article[] = [];
     const itemMatches = xml.matchAll(/<(item|entry)[^>]*>([\s\S]*?)<\/(item|entry)>/gi);
@@ -45,9 +51,7 @@ export class GlobalDurableObject extends DurableObject {
         .replace(/&[a-z0-9]+;/gi, ' ')
         .slice(0, 250)
         .trim();
-      // Use a collision-resistant ID: base64 of normalized link
-      // We use btoa safely for URLs
-      const id = btoa(normalizedLink).replace(/[+/=]/g, (m) => ({ '+': '-', '/': '_', '=': '' }[m] || ''));
+      const id = this.toUrlSafeBase64(normalizedLink);
       items.push({
         id,
         title: title.replace(/&[a-z0-9]+;/gi, ' ').trim(),
@@ -115,7 +119,6 @@ export class GlobalDurableObject extends DurableObject {
     });
     const results = await Promise.all(articlePromises);
     const dedupedMap = new Map<string, Article>();
-    // Dedup by normalized link (ID)
     results.flat().forEach(article => {
       if (!dedupedMap.has(article.id)) {
         dedupedMap.set(article.id, article);
@@ -149,17 +152,16 @@ export class GlobalDurableObject extends DurableObject {
       .replace(/<form[\s\S]*?<\/form>/gi, '');
     const mainContent = body.match(/<article[^>]*>([\s\S]*?)<\/article>|<main[^>]*>([\s\S]*?)<\/main>|<div [^>]*class=["'][^"']*(content|article|post|entry-content)[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
     let extracted = mainContent ? (mainContent[1] || mainContent[2] || mainContent[4]) : body;
-    // Strict sanitization for Kindle performance
     extracted = extracted
       .replace(/class=["'][^"']*["']/gi, '')
       .replace(/style=["'][^"']*["']/gi, '')
       .replace(/id=["'][^"']*["']/gi, '')
       .replace(/onclick=["'][^"']*["']/gi, '')
-      .replace(/<a [^>]*>(.*?)<\/a>/gi, '$1') // Flatten links for reading ease? Maybe keep them but simplify
+      .replace(/<a [^>]*>(.*?)<\/a>/gi, '$1')
       .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
       .replace(/\s\s+/g, ' ');
     return {
-      id: btoa(this.normalizeUrl(url)).replace(/[+/=]/g, ''),
+      id: this.toUrlSafeBase64(this.normalizeUrl(url)),
       title: title.trim(),
       link: url,
       pubDate: new Date().toISOString(),

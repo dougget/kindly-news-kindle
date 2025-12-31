@@ -15,6 +15,7 @@ import { LandingPage } from '@/pages/LandingPage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { UserFeedPage } from '@/pages/UserFeedPage';
 import { ArticleDetailPage } from '@/pages/ArticleDetailPage';
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
 import { Toaster } from '@/components/ui/sonner';
 const queryClient = new QueryClient();
 const router = createBrowserRouter([
@@ -26,6 +27,11 @@ const router = createBrowserRouter([
   {
     path: "/register",
     element: <RegisterPage />,
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: "/forgot-password",
+    element: <ForgotPasswordPage />,
     errorElement: <RouteErrorBoundary />,
   },
   {

@@ -14,9 +14,8 @@ export function DiscoverFeeds({ onAdd, existingUrls }: DiscoverFeedsProps) {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [adding, setAdding] = useState<string | null>(null);
-  // Note: For a production app, the API key should be handled via a backend proxy 
-  // to avoid exposure, but here we follow the request to use environment variables.
-  const API_KEY = import.meta.env.VITE_NEWSAPI_KEY || '';
+  // Safe access for Vite env
+  const API_KEY = (import.meta as any).env?.VITE_NEWSAPI_KEY || '';
   const { data, isLoading, error } = useQuery({
     queryKey: ['news-sources'],
     queryFn: async () => {
@@ -28,24 +27,25 @@ export function DiscoverFeeds({ onAdd, existingUrls }: DiscoverFeedsProps) {
       const result = await response.json() as NewsApiSourcesResponse;
       return result.sources;
     },
-    staleTime: 1000 * 60 * 60, // 1 hour
+    staleTime: 1000 * 60 * 60, // 1 hour cache
     enabled: !!API_KEY
   });
   const filteredSources = useMemo(() => {
     if (!data) return [];
     return data.filter(source => {
-      const matchesSearch = source.name.toLowerCase().includes(search.toLowerCase()) || 
+      const matchesSearch = source.name.toLowerCase().includes(search.toLowerCase()) ||
                            source.description.toLowerCase().includes(search.toLowerCase());
       const matchesCategory = selectedCategory === 'all' || source.category === selectedCategory;
       return matchesSearch && matchesCategory;
     });
   }, [data, search, selectedCategory]);
   const handleQuickAdd = async (url: string, title: string) => {
+    if (adding) return;
     setAdding(url);
     try {
-      // Logic: NewsAPI provides homepage URLs. Our backend's RSS parser 
-      // is expected to attempt to resolve the feed from the HTML of these homepages.
       await onAdd(url, title);
+    } catch (err) {
+      console.error(err);
     } finally {
       setAdding(null);
     }
@@ -55,7 +55,7 @@ export function DiscoverFeeds({ onAdd, existingUrls }: DiscoverFeedsProps) {
       <div className="kindle-card border-dashed flex flex-col items-center justify-center p-12 text-center space-y-4">
         <AlertCircle size={48} />
         <h3 className="text-xl font-black uppercase">NewsAPI Key Missing</h3>
-        <p className="reading-text opacity-70">Please configure VITE_NEWSAPI_KEY to enable dynamic discovery.</p>
+        <p className="reading-text opacity-70">Dynamic discovery requires a VITE_NEWSAPI_KEY. Add sources manually in the Sources tab.</p>
       </div>
     );
   }
@@ -69,7 +69,7 @@ export function DiscoverFeeds({ onAdd, existingUrls }: DiscoverFeedsProps) {
           <input
             type="text"
             placeholder="SEARCH NEWS SOURCES..."
-            className="kindle-input !pl-14 !py-4 !text-xl"
+            className="kindle-input !pl-14 !py-4 !text-xl uppercase"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -100,7 +100,7 @@ export function DiscoverFeeds({ onAdd, existingUrls }: DiscoverFeedsProps) {
       </div>
       {isLoading ? (
         <div className="space-y-6">
-          {[1, 2, 3, 4].map(i => (
+          {[1, 2, 3].map(i => (
             <div key={i} className="kindle-card h-32 animate-pulse bg-gray-50 border-gray-200" />
           ))}
           <div className="flex justify-center py-8">
@@ -110,7 +110,7 @@ export function DiscoverFeeds({ onAdd, existingUrls }: DiscoverFeedsProps) {
       ) : error ? (
         <div className="kindle-card border-black flex flex-col items-center justify-center p-12 text-center space-y-4">
           <AlertCircle size={48} />
-          <h3 className="text-xl font-black uppercase">Loading Failed</h3>
+          <h3 className="text-xl font-black uppercase">Connection Error</h3>
           <p className="reading-text opacity-70">{(error as Error).message}</p>
         </div>
       ) : filteredSources.length === 0 ? (
@@ -121,15 +121,13 @@ export function DiscoverFeeds({ onAdd, existingUrls }: DiscoverFeedsProps) {
         <div className="grid gap-6">
           {filteredSources.map((source) => {
             const isAdded = existingUrls.some(url => url.includes(source.url) || source.url.includes(url));
+            const isThisAdding = adding === source.url;
             return (
-              <div key={source.id} className="kindle-card flex flex-col sm:flex-row items-start sm:items-center justify-between p-6 gap-6">
+              <div key={source.id} className="kindle-card flex flex-col items-start justify-between p-6 gap-6">
                 <div className="flex-1 min-w-0 space-y-2">
                   <div className="flex items-center gap-2">
                     <span className="bg-black text-white text-[10px] px-2 py-0.5 font-bold uppercase tracking-widest">
                       {source.category}
-                    </span>
-                    <span className="text-[10px] font-bold uppercase opacity-50">
-                      {source.country}
                     </span>
                   </div>
                   <h4 className="font-black text-2xl uppercase leading-tight">{source.name}</h4>
@@ -137,21 +135,21 @@ export function DiscoverFeeds({ onAdd, existingUrls }: DiscoverFeedsProps) {
                 </div>
                 <button
                   onClick={() => !isAdded && handleQuickAdd(source.url, source.name)}
-                  disabled={isAdded || adding === source.url}
+                  disabled={isAdded || isThisAdding}
                   className={cn(
-                    "kindle-button w-full sm:w-auto !px-8 !py-4 !min-h-[52px] text-base",
+                    "kindle-button w-full !px-8 !py-4 !min-h-[52px] text-base",
                     isAdded && "bg-black text-white opacity-100"
                   )}
                 >
-                  {adding === source.url ? (
-                    "..."
+                  {isThisAdding ? (
+                    "PROCESSING..."
                   ) : isAdded ? (
                     <span className="flex items-center gap-2">
-                      <Check size={20} /> ADDED
+                      <Check size={20} /> ALREADY ADDED
                     </span>
                   ) : (
                     <span className="flex items-center gap-2">
-                      <Plus size={20} /> ADD
+                      <Plus size={20} /> ADD TO MY NEWSWIRE
                     </span>
                   )}
                 </button>
@@ -161,7 +159,7 @@ export function DiscoverFeeds({ onAdd, existingUrls }: DiscoverFeedsProps) {
         </div>
       )}
       <p className="text-[10px] font-bold uppercase tracking-widest opacity-50 text-center">
-        Powered by NewsAPI.org
+        Data Provided by NewsAPI.org
       </p>
     </div>
   );
