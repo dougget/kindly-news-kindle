@@ -45,7 +45,7 @@ export function KindleToolbar({
     }
   };
   return (
-    <nav className="KindleToolbar fixed bottom-0 left-0 right-0 bg-white border-t-8 border-black z-50 flex h-24 safe-area-bottom pb-4 select-none box-border shadow-[0_-10px_40px_rgba(0,0,0,0.1)]">
+    <nav className="KindleToolbar fixed bottom-0 left-0 right-0 bg-white border-t-8 border-black z-[100] flex h-24 safe-area-bottom pb-20 overflow-visible select-none box-border shadow-[0_-10px_40px_rgba(0,0,0,0.1)]">
       {/* Equal 1/6 width grid for Kindle touch zones */}
       {/* Back Button */}
       <button
