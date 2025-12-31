@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import type { ArticleDetail } from '@shared/types';
 import { toast } from 'sonner';
 import { useReadStatusStore } from '@/hooks/use-read-status';
+import { Loader2, ExternalLink } from 'lucide-react';
 export function ArticleDetailPage() {
   const { username, articleId } = useParams();
   const [searchParams] = useSearchParams();
@@ -23,7 +24,7 @@ export function ArticleDetailPage() {
           markAsRead(articleId);
         }
       } catch (err: any) {
-        toast.error('Failed to load article reader mode');
+        toast.error('Failed to parse text for reader mode');
       } finally {
         setLoading(false);
       }
@@ -33,50 +34,54 @@ export function ArticleDetailPage() {
   }, [url, articleId, markAsRead]);
   return (
     <KindleLayout showBack>
-      <div className="max-w-2xl mx-auto py-4">
+      <div className="max-w-2xl mx-auto py-6">
         {loading ? (
-          <div className="text-center py-20 space-y-4">
-            <h2 className="text-2xl font-black animate-pulse">EXTRACTING TEXT...</h2>
-            <p className="font-bold uppercase opacity-60">Preparing distraction-free view</p>
+          <div className="text-center py-32 space-y-6 flex flex-col items-center">
+            <Loader2 size={48} className="animate-spin" />
+            <h2 className="text-2xl font-black uppercase tracking-widest">Refining Text...</h2>
+            <p className="font-bold uppercase opacity-60 text-sm">Eliminating distractions for E-Ink</p>
           </div>
         ) : !article ? (
-          <div className="text-center py-20 border-4 border-black">
-            <h2 className="text-2xl font-black">COULD NOT LOAD CONTENT</h2>
-            <p className="mt-4">
-              <a href={url || '#'} target="_blank" rel="noopener" className="underline font-bold">
-                OPEN ORIGINAL LINK
+          <div className="text-center py-20 border-8 border-black bg-white px-6">
+            <h2 className="text-3xl font-black uppercase">Extraction Failed</h2>
+            <p className="mt-6 reading-text text-lg">Site security or formatting prevented the automatic extraction of this article.</p>
+            <div className="mt-10">
+              <a href={url || '#'} target="_blank" rel="noopener" className="kindle-button w-full !py-6 text-xl">
+                VIEW ON SOURCE SITE <ExternalLink size={20} className="ml-2" />
               </a>
-            </p>
+            </div>
           </div>
         ) : (
-          <article className="space-y-10">
-            <header className="space-y-6 border-b-4 border-black pb-8">
-              <div className="flex items-center gap-2 text-sm font-bold uppercase">
-                <span>{article.sourceTitle}</span>
+          <article className="space-y-12">
+            <header className="space-y-8 border-b-8 border-black pb-10">
+              <div className="flex items-center gap-3 text-sm font-black uppercase tracking-widest opacity-70">
+                <span className="border-b-2 border-black">{article.sourceTitle}</span>
                 <span>•</span>
                 <span>{new Date(article.pubDate).toLocaleDateString()}</span>
               </div>
-              <h1 className="text-4xl md:text-5xl font-black leading-none uppercase">
+              <h1 className="text-4xl md:text-5xl font-black leading-[1.05] uppercase tracking-tighter">
                 {article.title}
               </h1>
             </header>
             <div
-              className="reading-text text-xl md:text-2xl prose prose-black max-w-none
-                         [&>p]:mb-6 [&>img]:w-full [&>img]:h-auto [&>img]:border-4 [&>img]:border-black [&>img]:my-8
-                         [&>h2]:text-3xl [&>h2]:font-black [&>h2]:uppercase [&>h2]:mt-12 [&>h2]:mb-6
-                         [&>ul]:list-disc [&>ul]:pl-6 [&>ul]:mb-6 [&>li]:mb-2"
+              className="reading-text text-2xl md:text-3xl prose prose-neutral max-w-none prose-p:mb-10 prose-img:border-4 prose-img:border-black prose-img:my-10 prose-h2:text-3xl prose-h2:font-black prose-h2:uppercase prose-h2:mt-16 prose-h2:mb-8 prose-li:mb-4"
               dangerouslySetInnerHTML={{ __html: article.content }}
             />
-            <footer className="pt-12 border-t-4 border-black text-center space-y-4">
-              <p className="font-bold uppercase">End of Article</p>
-              <a
-                href={article.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="kindle-button w-full"
-              >
-                VIEW ORIGINAL SOURCE
-              </a>
+            <footer className="pt-16 border-t-8 border-black text-center space-y-10 mb-12">
+              <div className="inline-block border-4 border-black px-6 py-2">
+                <p className="font-black uppercase tracking-[0.3em] text-sm">End of Transmission</p>
+              </div>
+              <div className="space-y-4">
+                <p className="reading-text text-lg italic opacity-70">Want to see the original formatting, comments, or interactive media?</p>
+                <a
+                  href={article.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="kindle-button w-full !py-6 text-xl font-black"
+                >
+                  SOURCE SITE <ExternalLink size={20} className="ml-2" />
+                </a>
+              </div>
             </footer>
           </article>
         )}

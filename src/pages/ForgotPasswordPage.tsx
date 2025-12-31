@@ -10,66 +10,67 @@ export function ForgotPasswordPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    // Mock recovery flow for Phase 1
+    // Simulating recovery flow for high-contrast Kindle view
     setTimeout(() => {
       setLoading(false);
       setSubmitted(true);
-      toast.info('Recovery instructions simulated.');
-    }, 1000);
+      toast.info('Recovery sequence simulated.');
+    }, 1200);
   };
   return (
     <KindleLayout showBack>
-      <div className="space-y-8 max-w-2xl mx-auto">
-        <h2 className="text-3xl font-black uppercase tracking-tighter underline decoration-4 underline-offset-8">
-          ACCOUNT RECOVERY
+      <div className="space-y-12 max-w-2xl mx-auto py-6">
+        <h2 className="text-4xl font-black uppercase tracking-tighter border-b-8 border-black pb-4">
+          LOST ACCESS
         </h2>
-        <div className="kindle-card space-y-6">
+        <div className="kindle-card space-y-8 border-4 bg-white">
           {!submitted ? (
             <>
-              <p className="reading-text text-lg opacity-80">
-                Enter your registered email address to receive a recovery link.
+              <p className="reading-text text-xl font-medium opacity-90 leading-relaxed">
+                Provide your registered email address. We will send a digital key to restore your portal access.
               </p>
-              <form onSubmit={handleSubmit} className="space-y-6">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-bold uppercase tracking-widest opacity-60">Email Address</label>
+              <form onSubmit={handleSubmit} className="space-y-8">
+                <div className="space-y-3">
+                  <label className="text-xs font-black uppercase tracking-widest opacity-60">Verified Email</label>
                   <input
                     type="email"
-                    className="kindle-input"
+                    className="kindle-input !py-5 !text-xl"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     required
-                    placeholder="you@example.com"
+                    placeholder="you@domain.com"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="kindle-button w-full"
+                  className="kindle-button w-full !py-6 !text-xl font-black"
                   disabled={loading}
                 >
-                  {loading ? 'WAITING...' : 'SEND RECOVERY LINK'}
+                  {loading ? 'PROCESSING...' : 'REQUEST RESTORE LINK'}
                 </button>
               </form>
             </>
           ) : (
-            <div className="space-y-6 py-4 text-center">
-              <div className="border-4 border-black p-4 inline-block">
-                <p className="text-xl font-black uppercase">LINK SENT</p>
+            <div className="space-y-10 py-8 text-center">
+              <div className="border-8 border-black p-8 inline-block bg-white">
+                <p className="text-3xl font-black uppercase tracking-widest">TRANSMITTED</p>
               </div>
-              <p className="reading-text text-lg opacity-80">
-                Check your inbox for instructions to reset your password.
-              </p>
+              <div className="reading-text text-xl font-medium opacity-90 space-y-4">
+                <p>An access token has been sent to your inbox.</p>
+                <p className="text-sm font-black uppercase border-t-2 border-black pt-4">Check spam if it does not arrive within 5 minutes.</p>
+              </div>
               <button
                 onClick={() => navigate('/')}
-                className="kindle-button w-full"
+                className="kindle-button w-full !py-6 !text-xl font-black"
               >
-                RETURN TO LOGIN
+                RETURN TO LOG-IN
               </button>
             </div>
           )}
         </div>
-        <div className="text-center pt-4">
-          <Link to="/" className="text-xs font-bold uppercase tracking-tighter underline underline-offset-4 hover:bg-black hover:text-white p-1">
-            Back to Login
+        <div className="text-center pt-8">
+          <Link to="/" className="text-sm font-black uppercase underline underline-offset-8 hover:bg-black hover:text-white px-2 py-1">
+            Abort and go back
           </Link>
         </div>
       </div>
