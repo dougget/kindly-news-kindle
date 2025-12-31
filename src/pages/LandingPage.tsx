@@ -24,47 +24,49 @@ export function LandingPage() {
   };
   return (
     <KindleLayout>
-      <div className="space-y-12">
+      <div className="space-y-12 max-w-2xl mx-auto">
         <section className="space-y-4">
-          <h2 className="text-3xl font-black leading-none">YOUR PERSONAL NEWSWIRE.</h2>
-          <p className="text-xl font-medium reading-text">
-            Simple, high-contrast, and fast. Built specifically for reading on experimental browsers and E-Ink displays.
+          <h2 className="text-3xl font-black leading-[1.1] uppercase tracking-tighter">Your Personal Newswire.</h2>
+          <p className="text-lg font-medium reading-text opacity-80 leading-relaxed">
+            Simple, high-contrast, and fast. Built specifically for reading on experimental browsers and E-Ink displays. Aggregate your favorite RSS feeds into a single, distraction-free stream.
           </p>
         </section>
         <section className="kindle-card space-y-6">
-          <h3 className="text-xl font-black border-b-2 border-black pb-2">SIGN IN</h3>
+          <h3 className="text-xl font-black border-b-2 border-black pb-2 uppercase tracking-tight">Sign In</h3>
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-2">
-              <label className="text-sm font-bold uppercase">Username</label>
-              <input 
-                type="text" 
-                className="kindle-input" 
-                value={username} 
+              <label className="text-[10px] font-bold uppercase tracking-widest opacity-60">Username</label>
+              <input
+                type="text"
+                className="kindle-input"
+                value={username}
                 onChange={e => setUsername(e.target.value)}
-                required 
+                required
+                autoComplete="username"
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-bold uppercase">Password</label>
-              <input 
-                type="password" 
-                className="kindle-input" 
-                value={password} 
+              <label className="text-[10px] font-bold uppercase tracking-widest opacity-60">Password</label>
+              <input
+                type="password"
+                className="kindle-input"
+                value={password}
                 onChange={e => setPassword(e.target.value)}
-                required 
+                required
+                autoComplete="current-password"
               />
             </div>
-            <button 
-              type="submit" 
-              className="kindle-button w-full" 
+            <button
+              type="submit"
+              className="kindle-button w-full mt-2"
               disabled={loading}
             >
               {loading ? 'WAITING...' : 'LOGIN'}
             </button>
           </form>
-          <div className="text-center">
-            <Link to="/register" className="text-sm font-bold underline underline-offset-4 hover:bg-black hover:text-white p-1">
-              OR CLAIM A USERNAME
+          <div className="text-center pt-2">
+            <Link to="/register" className="text-xs font-bold uppercase tracking-tighter underline underline-offset-4 hover:bg-black hover:text-white p-1">
+              Claim a unique username
             </Link>
           </div>
         </section>

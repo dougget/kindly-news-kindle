@@ -1,8 +1,49 @@
 import { DurableObject } from "cloudflare:workers";
 import type { User, Feed, Article, CachedFeeds, ArticleDetail } from '@shared/types';
-import Parser from 'rss-parser';
 export class GlobalDurableObject extends DurableObject {
-  private parser = new Parser();
+  private extractTag(xml: string, tag: string): string {
+    const match = xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+    return match ? match[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim() : '';
+  }
+  private parseRSS(xml: string, sourceUrl: string): Article[] {
+    const items: Article[] = [];
+    const itemMatches = xml.matchAll(/<(item|entry)[^>]*>([\s\S]*?)<\/(item|entry)>/gi);
+    const feedTitleMatch = xml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const feedTitle = feedTitleMatch ? feedTitleMatch[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim() : new URL(sourceUrl).hostname;
+    for (const match of itemMatches) {
+      const content = match[2];
+      const title = this.extractTag(content, 'title') || 'Untitled';
+      let link = this.extractTag(content, 'link');
+      // Handle Atom <link href="..."/>
+      if (!link) {
+        const linkMatch = content.match(/<link[^>]+href=["']([^"']+)["']/i);
+        link = linkMatch ? linkMatch[1] : '';
+      }
+      const pubDate = this.extractTag(content, 'pubDate') || 
+                      this.extractTag(content, 'published') || 
+                      this.extractTag(content, 'updated') || 
+                      new Date().toISOString();
+      const description = this.extractTag(content, 'description') || 
+                          this.extractTag(content, 'summary') || 
+                          this.extractTag(content, 'content');
+      const snippet = description
+        .replace(/<[^>]*>/g, '')
+        .replace(/&[a-z0-9]+;/gi, ' ')
+        .slice(0, 200)
+        .trim();
+      if (link) {
+        items.push({
+          id: btoa(link).substring(0, 32),
+          title,
+          link,
+          pubDate,
+          contentSnippet: snippet,
+          sourceTitle: feedTitle
+        });
+      }
+    }
+    return items;
+  }
   async registerUser(userData: Omit<User, 'createdAt'>): Promise<boolean> {
     const key = `user:${userData.username}`;
     const existing = await this.ctx.storage.get(key);
@@ -43,27 +84,20 @@ export class GlobalDurableObject extends DurableObject {
     if (feeds.length === 0) return [];
     const articlePromises = feeds.map(async (feed) => {
       try {
-        const response = await fetch(feed.url);
+        const response = await fetch(feed.url, {
+          headers: { 'User-Agent': 'KindlyNews/1.0 Kindle-Reader' }
+        });
         const xml = await response.text();
-        const parsed = await this.parser.parseString(xml);
-        return parsed.items.map(item => ({
-          id: btoa(item.link || crypto.randomUUID()),
-          title: item.title || 'Untitled',
-          link: item.link || '',
-          pubDate: item.pubDate || item.isoDate || new Date().toISOString(),
-          contentSnippet: item.contentSnippet?.slice(0, 200) || '',
-          sourceTitle: parsed.title || feed.title,
-          heroImage: (item as any).enclosure?.url || undefined
-        } as Article));
+        return this.parseRSS(xml, feed.url);
       } catch (e) {
         console.error(`Failed to fetch feed ${feed.url}:`, e);
         return [];
       }
     });
     const results = await Promise.all(articlePromises);
-    const flattened = results.flat().sort((a, b) => 
+    const flattened = results.flat().sort((a, b) =>
       new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime()
-    );
+    ).slice(0, 100);
     await this.ctx.storage.put(cacheKey, {
       articles: flattened,
       timestamp: now
@@ -71,30 +105,34 @@ export class GlobalDurableObject extends DurableObject {
     return flattened;
   }
   async getArticleContent(url: string): Promise<ArticleDetail> {
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36' }
+    });
     const html = await response.text();
-    // Very basic reader mode extraction using regex for speed/Kindle compatibility
-    // In a real app, use a proper library, but here we prioritize DO performance
     const titleMatch = html.match(/<title>(.*?)<\/title>/i);
     const title = titleMatch ? titleMatch[1] : 'Article';
-    // Attempt to grab the main body (naive approach for demo)
-    let content = html
+    let body = html
       .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
       .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
-      .match(/<article[^>]*>([\s\S]*?)<\/article>|<main[^>]*>([\s\S]*?)<\/main>|<div class="[^"]*content[^"]*"[^>]*>([\s\S]*?)<\/div>|<body>([\s\S]*?)<\/body>/i);
-    let body = content ? (content[1] || content[2] || content[3] || content[4]) : html;
-    // Clean up HTML tags but keep structure
-    body = body.replace(/<nav[\s\S]*?<\/nav>/gi, '')
-               .replace(/<footer[\s\S]*?<\/footer>/gi, '')
-               .replace(/<header[\s\S]*?<\/header>/gi, '');
+      .replace(/<nav[\s\S]*?<\/nav>/gi, '')
+      .replace(/<footer[\s\S]*?<\/footer>/gi, '')
+      .replace(/<header[\s\S]*?<\/header>/gi, '')
+      .replace(/<aside[\s\S]*?<\/aside>/gi, '');
+    const mainContent = body.match(/<article[^>]*>([\s\S]*?)<\/article>|<main[^>]*>([\s\S]*?)<\/main>|<div [^>]*class=["'][^"']*(content|article|post)[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
+    let extracted = mainContent ? (mainContent[1] || mainContent[2] || mainContent[4]) : body;
+    // Remove remaining attributes and noise for Kindle
+    extracted = extracted
+      .replace(/class=["'][^"']*["']/gi, '')
+      .replace(/style=["'][^"']*["']/gi, '')
+      .replace(/id=["'][^"']*["']/gi, '');
     return {
-      id: btoa(url),
-      title,
+      id: btoa(url).substring(0, 32),
+      title: title.trim(),
       link: url,
       pubDate: new Date().toISOString(),
       contentSnippet: '',
       sourceTitle: new URL(url).hostname,
-      content: body
+      content: extracted.trim()
     };
   }
   async createSession(username: string): Promise<string> {

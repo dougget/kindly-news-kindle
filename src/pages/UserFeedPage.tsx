@@ -39,6 +39,7 @@ export function UserFeedPage() {
     setIsOwner(currentUser === username);
     loadFeeds();
     loadArticles();
+    window.scrollTo(0, 0);
   }, [username, loadFeeds, loadArticles]);
   const handleAddFeed = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,7 +51,7 @@ export function UserFeedPage() {
       setFeeds(data);
       setNewFeedUrl('');
       setNewFeedTitle('');
-      toast.success('Feed added. News stream will update soon.');
+      toast.success('Feed added');
       loadArticles();
     } catch (err: any) {
       toast.error(err.message);
@@ -73,9 +74,9 @@ export function UserFeedPage() {
   };
   return (
     <KindleLayout>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        <div className="flex justify-between items-center border-b-4 border-black pb-4 mb-8">
-          <h2 className="text-3xl font-black uppercase tracking-tighter">{username}'S PORTAL</h2>
+      <div className="max-w-2xl mx-auto px-4 py-4 space-y-8">
+        <div className="flex justify-between items-center border-b-4 border-black pb-4">
+          <h2 className="text-2xl font-black uppercase tracking-tighter">{username}'s Portal</h2>
           {isOwner && (
             <button onClick={handleLogout} className="kindle-button !px-3 !py-1 !text-xs">
               <LogOut size={14} className="mr-1" /> LOGOUT
@@ -83,101 +84,101 @@ export function UserFeedPage() {
           )}
         </div>
         <Tabs defaultValue="news" className="space-y-8">
-          <TabsList className="w-full h-auto bg-transparent border-b-2 border-black p-0 rounded-none gap-4">
-            <TabsTrigger 
-              value="news" 
-              className="flex-1 kindle-button data-[state=active]:bg-black data-[state=active]:text-white rounded-none border-b-0"
+          <TabsList className="w-full h-auto bg-transparent border-b-2 border-black p-0 rounded-none gap-2">
+            <TabsTrigger
+              value="news"
+              className="flex-1 kindle-button data-[state=active]:bg-black data-[state=active]:text-white rounded-none border-b-0 py-2"
             >
-              <Newspaper size={18} className="mr-2" /> NEWS
+              <Newspaper size={16} className="mr-2" /> NEWS
             </TabsTrigger>
             {isOwner && (
-              <TabsTrigger 
-                value="settings" 
-                className="flex-1 kindle-button data-[state=active]:bg-black data-[state=active]:text-white rounded-none border-b-0"
+              <TabsTrigger
+                value="settings"
+                className="flex-1 kindle-button data-[state=active]:bg-black data-[state=active]:text-white rounded-none border-b-0 py-2"
               >
-                <Settings size={18} className="mr-2" /> SOURCES
+                <Settings size={16} className="mr-2" /> SOURCES
               </TabsTrigger>
             )}
           </TabsList>
           <TabsContent value="news" className="space-y-6">
             {loading ? (
               <div className="text-center py-20">
-                <p className="text-xl font-bold animate-pulse">AGGREGATING YOUR NEWSWIRE...</p>
+                <p className="text-lg font-bold animate-pulse">AGGREGATING NEWSWIRE...</p>
               </div>
             ) : articles.length === 0 ? (
-              <div className="text-center py-20 border-4 border-dashed border-black">
-                <p className="text-xl font-bold uppercase">No articles found.</p>
-                <p className="mt-2 font-medium">Add some RSS feeds in the Sources tab.</p>
+              <div className="text-center py-16 border-4 border-dashed border-black px-4">
+                <p className="text-lg font-bold uppercase">No articles found.</p>
+                <p className="mt-2 text-sm">Add RSS feeds in the Sources tab to begin.</p>
               </div>
             ) : (
-              <div className="grid gap-6">
+              <div className="flex flex-col gap-6">
                 {articles.map((article) => (
-                  <Link 
-                    key={article.id} 
+                  <Link
+                    key={article.id}
                     to={`/${username}/article/${article.id}?url=${encodeURIComponent(article.link)}`}
-                    className="kindle-card block hover:bg-black hover:text-white group transition-colors"
+                    className="kindle-card block hover:bg-black hover:text-white group"
                   >
                     <div className="flex justify-between items-start gap-4">
-                      <div className="space-y-2 flex-grow">
-                        <div className="flex items-center gap-2 text-xs font-bold uppercase opacity-70 group-hover:opacity-100">
-                          <span>{article.sourceTitle}</span>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 text-[10px] font-bold uppercase opacity-70 group-hover:opacity-100">
+                          <span className="truncate max-w-[150px]">{article.sourceTitle}</span>
                           <span>•</span>
                           <span>{new Date(article.pubDate).toLocaleDateString()}</span>
                         </div>
-                        <h3 className="text-2xl font-black leading-tight group-hover:underline">
+                        <h3 className="text-xl font-black leading-tight group-hover:underline">
                           {article.title}
                         </h3>
-                        <p className="reading-text line-clamp-2 opacity-80 group-hover:opacity-100">
+                        <p className="reading-text text-sm line-clamp-2 opacity-80 group-hover:opacity-100 mt-2">
                           {article.contentSnippet}
                         </p>
                       </div>
-                      <ChevronRight className="mt-1 flex-shrink-0" />
+                      <ChevronRight className="mt-1 flex-shrink-0" size={20} />
                     </div>
                   </Link>
                 ))}
               </div>
             )}
           </TabsContent>
-          <TabsContent value="settings" className="space-y-12">
+          <TabsContent value="settings" className="space-y-10">
             <section className="kindle-card space-y-4">
-              <h3 className="text-xl font-black uppercase">Add New Source</h3>
+              <h3 className="text-lg font-black uppercase">Add New Source</h3>
               <form onSubmit={handleAddFeed} className="space-y-4">
-                <input 
-                  className="kindle-input" 
-                  placeholder="Feed URL (e.g. https://news.ycombinator.com/rss)" 
+                <input
+                  className="kindle-input"
+                  placeholder="Feed URL (RSS/Atom)"
                   value={newFeedUrl}
                   onChange={e => setNewFeedUrl(e.target.value)}
                   required
                 />
-                <input 
-                  className="kindle-input" 
-                  placeholder="Source Name (Optional)" 
+                <input
+                  className="kindle-input"
+                  placeholder="Source Name (Optional)"
                   value={newFeedTitle}
                   onChange={e => setNewFeedTitle(e.target.value)}
                 />
                 <button type="submit" className="kindle-button w-full">
-                  <Plus size={20} className="mr-2" /> ADD SOURCE
+                  <Plus size={18} className="mr-2" /> ADD SOURCE
                 </button>
               </form>
             </section>
             <section className="space-y-4">
-              <h3 className="text-xl font-black uppercase border-b-2 border-black pb-2">Active Feeds</h3>
+              <h3 className="text-lg font-black uppercase border-b-2 border-black pb-1">Active Feeds</h3>
               {feeds.length === 0 ? (
-                <p className="text-center py-8 opacity-60 font-bold uppercase">No sources yet.</p>
+                <p className="text-center py-8 opacity-60 font-bold text-sm uppercase">No sources yet.</p>
               ) : (
                 <ul className="space-y-4">
                   {feeds.map(feed => (
-                    <li key={feed.id} className="kindle-card flex justify-between items-center">
-                      <div className="truncate pr-4">
-                        <p className="text-lg font-bold">{feed.title}</p>
-                        <p className="text-xs font-mono opacity-60 truncate">{feed.url}</p>
+                    <li key={feed.id} className="kindle-card flex justify-between items-center p-4">
+                      <div className="truncate pr-4 flex-1">
+                        <p className="text-md font-bold truncate">{feed.title}</p>
+                        <p className="text-[10px] font-mono opacity-60 truncate">{feed.url}</p>
                       </div>
-                      <button 
+                      <button
                         onClick={() => handleDeleteFeed(feed.id)}
-                        className="kindle-button !p-2 border-red-600 hover:bg-red-600"
+                        className="kindle-button !p-2 !min-h-0 border-black hover:bg-black hover:text-white"
                         aria-label="Delete"
                       >
-                        <Trash2 size={20} />
+                        <Trash2 size={16} />
                       </button>
                     </li>
                   ))}
