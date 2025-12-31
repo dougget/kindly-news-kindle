@@ -4,9 +4,10 @@ import { KindleLayout } from '@/components/KindleLayout';
 import { api } from '@/lib/api';
 import type { Feed, Article } from '@shared/types';
 import { toast } from 'sonner';
-import { Plus, Trash2, LogOut, Newspaper, Settings, ChevronRight } from 'lucide-react';
+import { Plus, Trash2, LogOut, Newspaper, Settings, ChevronRight, Check } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DiscoverFeeds } from '@/components/DiscoverFeeds';
+import { useReadStatusStore } from '@/hooks/use-read-status';
 export function UserFeedPage() {
   const { username } = useParams();
   const [feeds, setFeeds] = useState<Feed[]>([]);
@@ -16,6 +17,7 @@ export function UserFeedPage() {
   const [newFeedTitle, setNewFeedTitle] = useState('');
   const [isOwner, setIsOwner] = useState(false);
   const navigate = useNavigate();
+  const readArticleIds = useReadStatusStore(s => s.readArticleIds);
   const loadFeeds = useCallback(async () => {
     try {
       const data = await api.get<Feed[]>(`/api/feeds/${username}`);
@@ -42,7 +44,6 @@ export function UserFeedPage() {
     loadArticles();
     window.scrollTo(0, 0);
   }, [username, loadFeeds, loadArticles]);
-  
   const performAddFeed = async (url: string, title: string) => {
     try {
       setLoading(true);
@@ -58,14 +59,12 @@ export function UserFeedPage() {
       setLoading(false);
     }
   };
-
   const handleAddFeedForm = async (e: React.FormEvent) => {
     e.preventDefault();
     await performAddFeed(newFeedUrl, newFeedTitle);
     setNewFeedUrl('');
     setNewFeedTitle('');
   };
-
   const handleDeleteFeed = async (id: string) => {
     try {
       const data = await api.delete<Feed[]>(`/api/feeds/${username}/${id}`);
@@ -127,30 +126,42 @@ export function UserFeedPage() {
               </div>
             ) : (
               <div className="flex flex-col gap-6">
-                {articles.map((article) => (
-                  <Link
-                    key={article.id}
-                    to={`/${username}/article/${article.id}?url=${encodeURIComponent(article.link)}`}
-                    className="kindle-card block hover:bg-black hover:text-white group"
-                  >
-                    <div className="flex justify-between items-start gap-4">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 text-[10px] font-bold uppercase opacity-70 group-hover:opacity-100">
-                          <span className="truncate max-w-[150px]">{article.sourceTitle}</span>
-                          <span>•</span>
-                          <span>{new Date(article.pubDate).toLocaleDateString()}</span>
-                        </div>
-                        <h3 className="text-xl font-black leading-tight group-hover:underline">
-                          {article.title}
-                        </h3>
-                        <p className="reading-text text-sm line-clamp-2 opacity-80 group-hover:opacity-100 mt-2">
-                          {article.contentSnippet}
-                        </p>
+                {articles.map((article) => {
+                  const isRead = readArticleIds.includes(article.id);
+                  return (
+                    <Link
+                      key={article.id}
+                      to={`/${username}/article/${article.id}?url=${encodeURIComponent(article.link)}`}
+                      className="kindle-card block hover:bg-black hover:text-white group relative"
+                    >
+                      <div className="absolute top-4 right-4">
+                        {isRead ? (
+                          <Check size={18} className="text-black group-hover:text-white" />
+                        ) : (
+                          <span className="text-[10px] font-black border-2 border-black px-2 py-0.5 bg-white text-black uppercase tracking-tighter">
+                            UNREAD
+                          </span>
+                        )}
                       </div>
-                      <ChevronRight className="mt-1 flex-shrink-0" size={20} />
-                    </div>
-                  </Link>
-                ))}
+                      <div className="flex justify-between items-start gap-4">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 text-[10px] font-bold uppercase opacity-70 group-hover:opacity-100">
+                            <span className="truncate max-w-[150px]">{article.sourceTitle}</span>
+                            <span>•</span>
+                            <span>{new Date(article.pubDate).toLocaleDateString()}</span>
+                          </div>
+                          <h3 className="text-xl font-black leading-tight group-hover:underline pr-12">
+                            {article.title}
+                          </h3>
+                          <p className="reading-text text-sm line-clamp-2 opacity-80 group-hover:opacity-100 mt-2">
+                            {article.contentSnippet}
+                          </p>
+                        </div>
+                        <ChevronRight className="mt-1 flex-shrink-0" size={20} />
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </TabsContent>
@@ -202,9 +213,9 @@ export function UserFeedPage() {
             </section>
           </TabsContent>
           <TabsContent value="discover" className="space-y-6">
-            <DiscoverFeeds 
-              onAdd={performAddFeed} 
-              existingUrls={feeds.map(f => f.url)} 
+            <DiscoverFeeds
+              onAdd={performAddFeed}
+              existingUrls={feeds.map(f => f.url)}
             />
           </TabsContent>
         </Tabs>
