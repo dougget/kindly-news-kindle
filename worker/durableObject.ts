@@ -5,42 +5,57 @@ export class GlobalDurableObject extends DurableObject {
     const match = xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
     return match ? match[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim() : '';
   }
+  private normalizeUrl(url: string): string {
+    try {
+      const u = new URL(url);
+      return u.origin + u.pathname.replace(/\/$/, '') + u.search;
+    } catch {
+      return url.trim();
+    }
+  }
   private parseRSS(xml: string, sourceUrl: string): Article[] {
     const items: Article[] = [];
     const itemMatches = xml.matchAll(/<(item|entry)[^>]*>([\s\S]*?)<\/(item|entry)>/gi);
-    const feedTitleMatch = xml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    const feedTitle = feedTitleMatch ? feedTitleMatch[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim() : new URL(sourceUrl).hostname;
+    let feedTitle = '';
+    try {
+      const feedTitleMatch = xml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      feedTitle = feedTitleMatch ? feedTitleMatch[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim() : new URL(sourceUrl).hostname;
+    } catch {
+      feedTitle = sourceUrl;
+    }
     for (const match of itemMatches) {
       const content = match[2];
       const title = this.extractTag(content, 'title') || 'Untitled';
       let link = this.extractTag(content, 'link');
-      // Handle Atom <link href="..."/>
       if (!link) {
         const linkMatch = content.match(/<link[^>]+href=["']([^"']+)["']/i);
         link = linkMatch ? linkMatch[1] : '';
       }
-      const pubDate = this.extractTag(content, 'pubDate') || 
-                      this.extractTag(content, 'published') || 
-                      this.extractTag(content, 'updated') || 
+      if (!link) continue;
+      const normalizedLink = this.normalizeUrl(link);
+      const pubDate = this.extractTag(content, 'pubDate') ||
+                      this.extractTag(content, 'published') ||
+                      this.extractTag(content, 'updated') ||
                       new Date().toISOString();
-      const description = this.extractTag(content, 'description') || 
-                          this.extractTag(content, 'summary') || 
+      const description = this.extractTag(content, 'description') ||
+                          this.extractTag(content, 'summary') ||
                           this.extractTag(content, 'content');
       const snippet = description
         .replace(/<[^>]*>/g, '')
         .replace(/&[a-z0-9]+;/gi, ' ')
-        .slice(0, 200)
+        .slice(0, 250)
         .trim();
-      if (link) {
-        items.push({
-          id: btoa(link),
-          title,
-          link,
-          pubDate,
-          contentSnippet: snippet,
-          sourceTitle: feedTitle
-        });
-      }
+      // Use a collision-resistant ID: base64 of normalized link
+      // We use btoa safely for URLs
+      const id = btoa(normalizedLink).replace(/[+/=]/g, (m) => ({ '+': '-', '/': '_', '=': '' }[m] || ''));
+      items.push({
+        id,
+        title: title.replace(/&[a-z0-9]+;/gi, ' ').trim(),
+        link: normalizedLink,
+        pubDate,
+        contentSnippet: snippet,
+        sourceTitle: feedTitle
+      });
     }
     return items;
   }
@@ -56,11 +71,14 @@ export class GlobalDurableObject extends DurableObject {
     return await this.ctx.storage.get(`user:${username}`);
   }
   async getFeeds(username: string): Promise<Feed[]> {
-    const feeds = await this.ctx.storage.get(`feeds:${username}`);
+    const feeds = await this.ctx.storage.get(username === 'global' ? 'feeds:global' : `feeds:${username}`);
     return (feeds as Feed[]) || [];
   }
   async addFeed(username: string, feed: Feed): Promise<Feed[]> {
     const feeds = await this.getFeeds(username);
+    if (feeds.some(f => this.normalizeUrl(f.url) === this.normalizeUrl(feed.url))) {
+      return feeds;
+    }
     const updated = [...feeds, feed];
     await this.ctx.storage.put(`feeds:${username}`, updated);
     await this.ctx.storage.delete(`cache:${username}`);
@@ -77,7 +95,7 @@ export class GlobalDurableObject extends DurableObject {
     const cacheKey = `cache:${username}`;
     const cached = await this.ctx.storage.get<CachedFeeds>(cacheKey);
     const now = Date.now();
-    if (cached && (now - cached.timestamp < 15 * 60 * 1000)) {
+    if (cached && (now - cached.timestamp < 10 * 60 * 1000)) {
       return cached.articles;
     }
     const feeds = await this.getFeeds(username);
@@ -85,28 +103,27 @@ export class GlobalDurableObject extends DurableObject {
     const articlePromises = feeds.map(async (feed) => {
       try {
         const response = await fetch(feed.url, {
-          headers: { 'User-Agent': 'KindlyNews/1.0 Kindle-Reader' }
+          headers: { 'User-Agent': 'KindlyNews/1.1 (Kindle; E-Ink; Aggregator)' },
+          signal: AbortSignal.timeout(5000)
         });
         const xml = await response.text();
         return this.parseRSS(xml, feed.url);
       } catch (e) {
-        console.error(`Failed to fetch feed ${feed.url}:`, e);
+        console.error(`Feed Error [${feed.url}]:`, e);
         return [];
       }
     });
     const results = await Promise.all(articlePromises);
-    const flattened = Array.from(
-      results.flat()
-        .reduce((map, article) => {
-          if (!map.has(article.id)) map.set(article.id, article);
-          return map;
-        }, new Map())
-    )
-    .map(([, article]) => article)
-    .sort((a, b) =>
-      new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime()
-    )
-    .slice(0, 100);
+    const dedupedMap = new Map<string, Article>();
+    // Dedup by normalized link (ID)
+    results.flat().forEach(article => {
+      if (!dedupedMap.has(article.id)) {
+        dedupedMap.set(article.id, article);
+      }
+    });
+    const flattened = Array.from(dedupedMap.values())
+      .sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime())
+      .slice(0, 150);
     await this.ctx.storage.put(cacheKey, {
       articles: flattened,
       timestamp: now
@@ -115,27 +132,34 @@ export class GlobalDurableObject extends DurableObject {
   }
   async getArticleContent(url: string): Promise<ArticleDetail> {
     const response = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36' }
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Kindle/Reader' },
+      signal: AbortSignal.timeout(8000)
     });
     const html = await response.text();
-    const titleMatch = html.match(/<title>(.*?)<\/title>/i);
-    const title = titleMatch ? titleMatch[1] : 'Article';
+    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const title = titleMatch ? titleMatch[1].replace(/<[^>]*>/g, '').trim() : 'Article';
     let body = html
       .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
       .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
       .replace(/<nav[\s\S]*?<\/nav>/gi, '')
       .replace(/<footer[\s\S]*?<\/footer>/gi, '')
       .replace(/<header[\s\S]*?<\/header>/gi, '')
-      .replace(/<aside[\s\S]*?<\/aside>/gi, '');
-    const mainContent = body.match(/<article[^>]*>([\s\S]*?)<\/article>|<main[^>]*>([\s\S]*?)<\/main>|<div [^>]*class=["'][^"']*(content|article|post)[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
+      .replace(/<aside[\s\S]*?<\/aside>/gi, '')
+      .replace(/<svg[\s\S]*?<\/svg>/gi, '')
+      .replace(/<form[\s\S]*?<\/form>/gi, '');
+    const mainContent = body.match(/<article[^>]*>([\s\S]*?)<\/article>|<main[^>]*>([\s\S]*?)<\/main>|<div [^>]*class=["'][^"']*(content|article|post|entry-content)[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
     let extracted = mainContent ? (mainContent[1] || mainContent[2] || mainContent[4]) : body;
-    // Remove remaining attributes and noise for Kindle
+    // Strict sanitization for Kindle performance
     extracted = extracted
       .replace(/class=["'][^"']*["']/gi, '')
       .replace(/style=["'][^"']*["']/gi, '')
-      .replace(/id=["'][^"']*["']/gi, '');
+      .replace(/id=["'][^"']*["']/gi, '')
+      .replace(/onclick=["'][^"']*["']/gi, '')
+      .replace(/<a [^>]*>(.*?)<\/a>/gi, '$1') // Flatten links for reading ease? Maybe keep them but simplify
+      .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
+      .replace(/\s\s+/g, ' ');
     return {
-      id: btoa(url),
+      id: btoa(this.normalizeUrl(url)).replace(/[+/=]/g, ''),
       title: title.trim(),
       link: url,
       pubDate: new Date().toISOString(),
