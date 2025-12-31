@@ -1,166 +1,85 @@
-import React, { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Search, Plus, Check, AlertCircle, Loader2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { CURATED_FEEDS } from '@shared/mock-data';
+import { Search, Plus, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { NewsApiSource, NewsApiSourcesResponse } from '@shared/types';
 interface DiscoverFeedsProps {
   onAdd: (url: string, title: string) => Promise<void>;
   existingUrls: string[];
 }
-const CATEGORIES = [
-  "general", "business", "technology", "science", "sports", "entertainment", "health"
-];
 export function DiscoverFeeds({ onAdd, existingUrls }: DiscoverFeedsProps) {
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [adding, setAdding] = useState<string | null>(null);
-  // Safe access for Vite env
-  const API_KEY = ((import.meta as any).env == null ? undefined : (import.meta as any).env.VITE_NEWSAPI_KEY) || '';
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['news-sources'],
-    queryFn: async () => {
-      const response = await fetch(`https://newsapi.org/v2/sources?language=en&apiKey=${API_KEY}`);
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({ message: 'Failed to fetch' }));
-        throw new Error((errData == null ? undefined : errData.message) || 'Failed to fetch sources');
-      }
-      const result = await response.json() as NewsApiSourcesResponse;
-      return result.sources;
-    },
-    staleTime: 1000 * 60 * 60, // 1 hour cache
-    enabled: !!API_KEY
-  });
-  const filteredSources = useMemo(() => {
-    if (!data) return [];
-    return data.filter(source => {
-      const matchesSearch = source.name.toLowerCase().includes(search.toLowerCase()) ||
-                           source.description.toLowerCase().includes(search.toLowerCase());
-      const matchesCategory = selectedCategory === 'all' || source.category === selectedCategory;
-      return matchesSearch && matchesCategory;
-    });
-  }, [data, search, selectedCategory]);
+  const filteredFeeds = CURATED_FEEDS.map(cat => ({
+    ...cat,
+    feeds: cat.feeds.filter(f => 
+      f.title.toLowerCase().includes(search.toLowerCase()) || 
+      cat.category.toLowerCase().includes(search.toLowerCase())
+    )
+  })).filter(cat => cat.feeds.length > 0);
   const handleQuickAdd = async (url: string, title: string) => {
-    if (adding) return;
     setAdding(url);
     try {
       await onAdd(url, title);
-    } catch (err) {
-      console.error(err);
     } finally {
       setAdding(null);
     }
   };
-  if (!API_KEY) {
-    return (
-      <div className="kindle-card border-dashed flex flex-col items-center justify-center p-12 text-center space-y-4">
-        <AlertCircle size={48} />
-        <h3 className="text-xl font-black uppercase">NewsAPI Key Missing</h3>
-        <p className="reading-text opacity-70">Dynamic discovery requires a VITE_NEWSAPI_KEY. Add sources manually in the Sources tab.</p>
-      </div>
-    );
-  }
   return (
-    <div className="space-y-8 pb-12">
-      <div className="space-y-4">
-        <div className="relative">
-          <div className="absolute left-4 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none">
-            <Search size={24} />
-          </div>
-          <input
-            type="text"
-            placeholder="SEARCH NEWS SOURCES..."
-            className="kindle-input !pl-14 !py-4 !text-xl uppercase"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setSelectedCategory('all')}
-            className={cn(
-              "kindle-button !px-4 !py-1 !text-xs !min-h-[40px] uppercase font-bold",
-              selectedCategory === 'all' ? "bg-black text-white" : "bg-white text-black"
-            )}
-          >
-            All
-          </button>
-          {CATEGORIES.map(cat => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={cn(
-                "kindle-button !px-4 !py-1 !text-xs !min-h-[40px] uppercase font-bold",
-                selectedCategory === cat ? "bg-black text-white" : "bg-white text-black"
-              )}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
+    <div className="space-y-8">
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 opacity-50" size={20} />
+        <input
+          type="text"
+          placeholder="SEARCH SOURCES..."
+          className="kindle-input !pl-12"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
-      {isLoading ? (
-        <div className="space-y-6">
-          {[1, 2, 3].map(i => (
-            <div key={i} className="kindle-card h-32 animate-pulse bg-gray-50 border-gray-200" />
-          ))}
-          <div className="flex justify-center py-8">
-            <Loader2 className="animate-spin" size={32} />
+      <div className="space-y-10">
+        {filteredFeeds.length === 0 ? (
+          <div className="text-center py-12 border-4 border-dashed border-black">
+            <p className="font-bold uppercase">No matching sources found.</p>
           </div>
-        </div>
-      ) : error ? (
-        <div className="kindle-card border-black flex flex-col items-center justify-center p-12 text-center space-y-4">
-          <AlertCircle size={48} />
-          <h3 className="text-xl font-black uppercase">Connection Error</h3>
-          <p className="reading-text opacity-70">{(error as Error).message}</p>
-        </div>
-      ) : filteredSources.length === 0 ? (
-        <div className="text-center py-16 border-4 border-dashed border-black">
-          <p className="font-black uppercase text-xl">No sources found.</p>
-        </div>
-      ) : (
-        <div className="grid gap-6">
-          {filteredSources.map((source) => {
-            const isAdded = existingUrls.some(url => url.includes(source.url) || source.url.includes(url));
-            const isThisAdding = adding === source.url;
-            return (
-              <div key={source.id} className="kindle-card flex flex-col items-start justify-between p-6 gap-6">
-                <div className="flex-1 min-w-0 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="bg-black text-white text-[10px] px-2 py-0.5 font-bold uppercase tracking-widest">
-                      {source.category}
-                    </span>
-                  </div>
-                  <h4 className="font-black text-2xl uppercase leading-tight">{source.name}</h4>
-                  <p className="reading-text text-sm opacity-80 line-clamp-2">{source.description}</p>
-                </div>
-                <button
-                  onClick={() => !isAdded && handleQuickAdd(source.url, source.name)}
-                  disabled={isAdded || isThisAdding}
-                  className={cn(
-                    "kindle-button w-full !px-8 !py-4 !min-h-[52px] text-base",
-                    isAdded && "bg-black text-white opacity-100"
-                  )}
-                >
-                  {isThisAdding ? (
-                    "PROCESSING..."
-                  ) : isAdded ? (
-                    <span className="flex items-center gap-2">
-                      <Check size={20} /> ALREADY ADDED
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-2">
-                      <Plus size={20} /> ADD TO MY NEWSWIRE
-                    </span>
-                  )}
-                </button>
+        ) : (
+          filteredFeeds.map((cat) => (
+            <section key={cat.category} className="space-y-4">
+              <h3 className="text-xl font-black bg-black text-white px-3 py-1 inline-block uppercase tracking-widest">
+                {cat.category}
+              </h3>
+              <div className="grid gap-4">
+                {cat.feeds.map((feed) => {
+                  const isAdded = existingUrls.includes(feed.url);
+                  return (
+                    <div key={feed.url} className="kindle-card flex items-center justify-between p-4 group">
+                      <div className="flex-1 min-w-0 pr-4">
+                        <h4 className="font-black text-lg truncate uppercase">{feed.title}</h4>
+                        <p className="text-[10px] font-mono opacity-60 truncate">{feed.url}</p>
+                      </div>
+                      <button
+                        onClick={() => !isAdded && handleQuickAdd(feed.url, feed.title)}
+                        disabled={isAdded || adding === feed.url}
+                        className={cn(
+                          "kindle-button !px-4 !py-2 !min-h-0 text-sm",
+                          isAdded && "opacity-50 cursor-default bg-black text-white"
+                        )}
+                      >
+                        {adding === feed.url ? (
+                          "..."
+                        ) : isAdded ? (
+                          <><Check size={16} className="mr-1" /> ADDED</>
+                        ) : (
+                          <><Plus size={16} className="mr-1" /> ADD</>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
-      )}
-      <p className="text-[10px] font-bold uppercase tracking-widest opacity-50 text-center">
-        Data Provided by NewsAPI.org
-      </p>
+            </section>
+          ))
+        )}
+      </div>
     </div>
   );
 }

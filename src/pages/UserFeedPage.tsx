@@ -6,6 +6,7 @@ import type { Feed, Article } from '@shared/types';
 import { toast } from 'sonner';
 import { Plus, Trash2, LogOut, Newspaper, Settings, ChevronRight } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DiscoverFeeds } from '@/components/DiscoverFeeds';
 export function UserFeedPage() {
   const { username } = useParams();
   const [feeds, setFeeds] = useState<Feed[]>([]);
@@ -41,22 +42,28 @@ export function UserFeedPage() {
     loadArticles();
     window.scrollTo(0, 0);
   }, [username, loadFeeds, loadArticles]);
-  const handleAddFeed = async (e: React.FormEvent) => {
-    e.preventDefault();
+  
+  const performAddFeed = async (url: string, title: string) => {
     try {
       const data = await api.post<Feed[]>(`/api/feeds/${username}`, {
-        url: newFeedUrl,
-        title: newFeedTitle || newFeedUrl
+        url: url,
+        title: title || url
       });
       setFeeds(data);
-      setNewFeedUrl('');
-      setNewFeedTitle('');
       toast.success('Feed added');
       loadArticles();
     } catch (err: any) {
       toast.error(err.message);
     }
   };
+
+  const handleAddFeedForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await performAddFeed(newFeedUrl, newFeedTitle);
+    setNewFeedUrl('');
+    setNewFeedTitle('');
+  };
+
   const handleDeleteFeed = async (id: string) => {
     try {
       const data = await api.delete<Feed[]>(`/api/feeds/${username}/${id}`);
@@ -99,6 +106,12 @@ export function UserFeedPage() {
                 <Settings size={16} className="mr-2" /> SOURCES
               </TabsTrigger>
             )}
+            <TabsTrigger
+              value="discover"
+              className="flex-1 kindle-button data-[state=active]:bg-black data-[state=active]:text-white rounded-none border-b-0 py-2"
+            >
+              DISCOVER
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="news" className="space-y-6">
             {loading ? (
@@ -142,7 +155,7 @@ export function UserFeedPage() {
           <TabsContent value="settings" className="space-y-10">
             <section className="kindle-card space-y-4">
               <h3 className="text-lg font-black uppercase">Add New Source</h3>
-              <form onSubmit={handleAddFeed} className="space-y-4">
+              <form onSubmit={handleAddFeedForm} className="space-y-4">
                 <input
                   className="kindle-input"
                   placeholder="Feed URL (RSS/Atom)"
@@ -185,6 +198,12 @@ export function UserFeedPage() {
                 </ul>
               )}
             </section>
+          </TabsContent>
+          <TabsContent value="discover" className="space-y-6">
+            <DiscoverFeeds 
+              onAdd={performAddFeed} 
+              existingUrls={feeds.map(f => f.url)} 
+            />
           </TabsContent>
         </Tabs>
       </div>
