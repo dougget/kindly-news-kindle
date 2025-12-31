@@ -43,3 +43,16 @@ export interface AuthResponse {
   };
   token: string;
 }
+export interface NewsApiSource {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+  category: string;
+  language: string;
+  country: string;
+}
+export interface NewsApiSourcesResponse {
+  status: string;
+  sources: NewsApiSource[];
+}

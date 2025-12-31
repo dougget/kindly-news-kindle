@@ -45,15 +45,17 @@ export function UserFeedPage() {
   
   const performAddFeed = async (url: string, title: string) => {
     try {
+      setLoading(true);
       const data = await api.post<Feed[]>(`/api/feeds/${username}`, {
         url: url,
         title: title || url
       });
       setFeeds(data);
-      toast.success('Feed added');
-      loadArticles();
+      toast.success(`Added ${title || 'source'}`);
+      await loadArticles();
     } catch (err: any) {
-      toast.error(err.message);
+      toast.error(err.message || 'Failed to add source. Ensure it is a valid RSS URL.');
+      setLoading(false);
     }
   };
 
