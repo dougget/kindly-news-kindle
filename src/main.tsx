@@ -12,7 +12,7 @@ import { ThemeProvider } from 'next-themes';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 import '@/index.css'
-import { LandingPage } from '@/pages/LandingPage';
+import { HomePage } from '@/pages/HomePage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { UserFeedPage } from '@/pages/UserFeedPage';
 import { ArticleDetailPage } from '@/pages/ArticleDetailPage';
@@ -22,7 +22,7 @@ const queryClient = new QueryClient();
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <LandingPage />,
+    element: <HomePage />,
     errorElement: <RouteErrorBoundary />,
   },
   {
