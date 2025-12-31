@@ -14,6 +14,7 @@ import '@/index.css'
 import { LandingPage } from '@/pages/LandingPage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { UserFeedPage } from '@/pages/UserFeedPage';
+import { ArticleDetailPage } from '@/pages/ArticleDetailPage';
 import { Toaster } from '@/components/ui/sonner';
 const queryClient = new QueryClient();
 const router = createBrowserRouter([
@@ -30,6 +31,11 @@ const router = createBrowserRouter([
   {
     path: "/:username",
     element: <UserFeedPage />,
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: "/:username/article/:articleId",
+    element: <ArticleDetailPage />,
     errorElement: <RouteErrorBoundary />,
   },
 ]);
