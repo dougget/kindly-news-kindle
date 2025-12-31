@@ -106,13 +106,15 @@ export function ArticleDetailPage() {
                 {article.title}
               </h1>
             </header>
-            <div
-              className="reading-text prose prose-neutral max-w-none prose-img:border-4 prose-img:border-black prose-p:mb-8"
-              dangerouslySetInnerHTML={{ __html: article.content }}
-            />
+            <div className="reading-text prose prose-neutral max-w-none prose-img:border-4 prose-img:border-black prose-p:mb-8 prose-headings:uppercase prose-headings:font-black prose-headings:tracking-tighter prose-li:mb-2 prose-ul:list-disc prose-ol:list-decimal">
+              <div 
+                style={{ fontSize: 'var(--reader-font-size)' }}
+                dangerouslySetInnerHTML={{ __html: article.content }} 
+              />
+            </div>
             <footer className="pt-12 border-t-8 border-black text-center mb-20">
               <p className="font-black uppercase tracking-[0.3em] text-xs mb-8">End of Transmission</p>
-              <a href={article.link} target="_blank" rel="noopener" className="kindle-button w-full">
+              <a href={article.link} target="_blank" rel="noopener" className="kindle-button w-full transition-none active:bg-black active:text-white">
                 VISIT SOURCE SITE <ExternalLink size={20} className="ml-2" />
               </a>
             </footer>

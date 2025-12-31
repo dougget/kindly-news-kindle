@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { KindleLayout } from '@/components/KindleLayout';
 import { api } from '@/lib/api';
@@ -8,6 +8,13 @@ export function HomePage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  useEffect(() => {
+    const token = localStorage.getItem('kindly_token');
+    const user = localStorage.getItem('kindly_user');
+    if (token && user) {
+      navigate(`/${user}`, { replace: true });
+    }
+  }, [navigate]);
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);

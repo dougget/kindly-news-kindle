@@ -135,7 +135,7 @@ export function UserFeedPage() {
                     <Link
                       key={article.id}
                       to={`/${username}/article/${article.id}?url=${encodeURIComponent(article.link)}`}
-                      className="kindle-card block hover:bg-black hover:text-white group relative transition-none"
+                      className="kindle-card block hover:bg-black hover:text-white group relative transition-none border-4"
                     >
                       <div className="absolute top-4 right-4">
                         {isRead ? (
@@ -143,7 +143,7 @@ export function UserFeedPage() {
                              <Check size={14} />
                           </div>
                         ) : (
-                          <span className="text-[10px] font-black border-2 border-black px-2 py-0.5 bg-white text-black uppercase tracking-tighter group-hover:border-white">
+                          <span className="text-[10px] font-black border-2 border-black px-2 py-0.5 bg-white text-black uppercase tracking-tighter group-hover:bg-white group-hover:text-black group-hover:border-white">
                             NEW
                           </span>
                         )}
