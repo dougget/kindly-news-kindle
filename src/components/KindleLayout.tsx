@@ -10,7 +10,7 @@ interface KindleLayoutProps {
 export function KindleLayout({ children, showBack, hideHeader = false, hideFooter = false }: KindleLayoutProps) {
   const navigate = useNavigate();
   return (
-    <div className="min-h-screen bg-white text-black font-sans selection:bg-black selection:text-white">
+    <div className="min-h-screen bg-white text-black font-sans selection:bg-black selection:text-white overflow-visible">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {!hideHeader && (
           <header className="max-w-2xl mx-auto border-b-4 border-black py-8 md:py-10 lg:py-12 flex justify-between items-end">
@@ -30,7 +30,7 @@ export function KindleLayout({ children, showBack, hideHeader = false, hideFoote
             )}
           </header>
         )}
-        <main className={`max-w-2xl mx-auto ${hideHeader ? 'py-4' : 'py-8 md:py-10 lg:py-12'}`}>
+        <main className={`max-w-2xl mx-auto overflow-visible ${hideHeader ? 'py-4' : 'py-8 md:py-10 lg:py-12'}`}>
           {children}
         </main>
         {!hideFooter && (

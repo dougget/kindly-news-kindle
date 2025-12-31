@@ -82,7 +82,7 @@ export function ArticleDetailPage() {
   }, [handleBack]);
   return (
     <KindleLayout hideHeader hideFooter>
-      <div className="max-w-2xl mx-auto pt-4 pb-24">
+      <div className="max-w-2xl mx-auto pt-4 pb-20 overflow-visible">
         {loading ? (
           <div className="text-center py-32 space-y-6 flex flex-col items-center">
             <Loader2 size={48} className="animate-spin" />
@@ -122,7 +122,7 @@ export function ArticleDetailPage() {
         )}
       </div>
       {/* Reader Toolbar */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t-4 border-black z-50 flex h-16 safe-area-bottom">
+      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t-4 border-black z-50 flex h-20 safe-area-bottom pb-4">
         <button onClick={handleBack} className="flex-1 flex items-center justify-center border-r-2 border-black hover:bg-black hover:text-white transition-none active:bg-black active:text-white" aria-label="Back">
           <ArrowLeft size={24} />
         </button>
