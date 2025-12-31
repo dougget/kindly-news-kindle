@@ -10,11 +10,13 @@
     --border: 0 0% 0%;
     --input: 0 0% 0%;
     --radius: 0px;
+    --reader-font-size: 1.25rem;
   }
   html {
-    -webkit-font-smoothing: none; /* Better for E-Ink */
+    -webkit-font-smoothing: none;
     background-color: #FFFFFF;
     color: #000000;
+    scroll-behavior: auto !important; /* Force instant scrolling for E-Ink */
   }
   body {
     @apply bg-background text-foreground;
@@ -37,5 +39,14 @@
   .reading-text {
     font-family: 'Merriweather', Georgia, serif;
     line-height: 1.6;
+    font-size: var(--reader-font-size);
+  }
+  /* Night mode filter for E-Ink */
+  .kindle-night-mode {
+    filter: invert(1) hue-rotate(180deg);
+    background-color: #000 !important;
+  }
+  .kindle-night-mode img {
+    filter: invert(1) hue-rotate(180deg); /* Re-invert images to look normal */
   }
 }

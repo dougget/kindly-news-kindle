@@ -1,17 +1,30 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useState, useCallback } from 'react';
+import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { KindleLayout } from '@/components/KindleLayout';
 import { api } from '@/lib/api';
 import type { ArticleDetail } from '@shared/types';
 import { toast } from 'sonner';
 import { useReadStatusStore } from '@/hooks/use-read-status';
-import { Loader2, ExternalLink } from 'lucide-react';
+import { 
+  Loader2, 
+  ExternalLink, 
+  ArrowLeft, 
+  Moon, 
+  Sun, 
+  Plus, 
+  Minus, 
+  ChevronUp, 
+  ChevronDown 
+} from 'lucide-react';
 export function ArticleDetailPage() {
   const { username, articleId } = useParams();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const url = searchParams.get('url');
   const [article, setArticle] = useState<ArticleDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [zoomLevel, setZoomLevel] = useState(() => parseFloat(localStorage.getItem('kindly_zoom') || '1.25'));
+  const [isNightMode, setIsNightMode] = useState(() => localStorage.getItem('kindly_night') === 'true');
   const markAsRead = useReadStatusStore(s => s.markAsRead);
   useEffect(() => {
     if (!url) return;
@@ -20,11 +33,9 @@ export function ArticleDetailPage() {
         setLoading(true);
         const data = await api.get<ArticleDetail>(`/api/articles/content?url=${encodeURIComponent(url)}`);
         setArticle(data);
-        if (articleId) {
-          markAsRead(articleId);
-        }
+        if (articleId) markAsRead(articleId);
       } catch (err: any) {
-        toast.error('Failed to parse text for reader mode');
+        toast.error('Extraction failed');
       } finally {
         setLoading(false);
       }
@@ -32,60 +43,103 @@ export function ArticleDetailPage() {
     fetchArticle();
     window.scrollTo(0, 0);
   }, [url, articleId, markAsRead]);
+  useEffect(() => {
+    document.documentElement.style.setProperty('--reader-font-size', `${zoomLevel}rem`);
+    localStorage.setItem('kindly_zoom', zoomLevel.toString());
+  }, [zoomLevel]);
+  useEffect(() => {
+    if (isNightMode) {
+      document.body.classList.add('kindle-night-mode');
+    } else {
+      document.body.classList.remove('kindle-night-mode');
+    }
+    localStorage.setItem('kindly_night', isNightMode.toString());
+  }, [isNightMode]);
+  const handleScroll = (direction: 'up' | 'down') => {
+    const scrollAmount = window.innerHeight * 0.8;
+    window.scrollBy({ top: direction === 'down' ? scrollAmount : -scrollAmount, behavior: 'auto' });
+  };
+  const handleZoom = (type: 'in' | 'out') => {
+    setZoomLevel(prev => {
+      const next = type === 'in' ? prev + 0.2 : prev - 0.2;
+      return Math.min(Math.max(next, 1.0), 2.2);
+    });
+  };
+  const handleBack = useCallback(() => {
+    navigate(`/${username}`);
+  }, [navigate, username]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowDown') handleScroll('down');
+      if (e.key === 'ArrowUp') handleScroll('up');
+      if (e.key === '+' || e.key === '=') handleZoom('in');
+      if (e.key === '-' || e.key === '_') handleZoom('out');
+      if (e.key === 'b' || e.key === 'Escape') handleBack();
+      if (e.key === 'n') setIsNightMode(prev => !prev);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleBack]);
   return (
-    <KindleLayout showBack>
-      <div className="max-w-2xl mx-auto py-6">
+    <KindleLayout hideHeader hideFooter>
+      <div className="max-w-2xl mx-auto pt-4 pb-24">
         {loading ? (
           <div className="text-center py-32 space-y-6 flex flex-col items-center">
             <Loader2 size={48} className="animate-spin" />
             <h2 className="text-2xl font-black uppercase tracking-widest">Refining Text...</h2>
-            <p className="font-bold uppercase opacity-60 text-sm">Eliminating distractions for E-Ink</p>
           </div>
         ) : !article ? (
           <div className="text-center py-20 border-8 border-black bg-white px-6">
-            <h2 className="text-3xl font-black uppercase">Extraction Failed</h2>
-            <p className="mt-6 reading-text text-lg">Site security or formatting prevented the automatic extraction of this article.</p>
-            <div className="mt-10">
-              <a href={url || '#'} target="_blank" rel="noopener" className="kindle-button w-full !py-6 text-xl">
-                VIEW ON SOURCE SITE <ExternalLink size={20} className="ml-2" />
-              </a>
-            </div>
+            <h2 className="text-3xl font-black uppercase tracking-tight">Access Error</h2>
+            <p className="mt-6 reading-text">Unable to isolate article content.</p>
+            <a href={url || '#'} target="_blank" rel="noopener" className="kindle-button w-full mt-10">
+              OPEN SOURCE <ExternalLink size={20} className="ml-2" />
+            </a>
           </div>
         ) : (
           <article className="space-y-12">
-            <header className="space-y-8 border-b-8 border-black pb-10">
-              <div className="flex items-center gap-3 text-sm font-black uppercase tracking-widest opacity-70">
-                <span className="border-b-2 border-black">{article.sourceTitle}</span>
-                <span>•</span>
-                <span>{new Date(article.pubDate).toLocaleDateString()}</span>
+            <header className="space-y-6 border-b-8 border-black pb-8">
+              <div className="text-[10px] font-black uppercase tracking-widest opacity-70">
+                {article.sourceTitle} • {new Date(article.pubDate).toLocaleDateString()}
               </div>
-              <h1 className="text-4xl md:text-5xl font-black leading-[1.05] uppercase tracking-tighter">
+              <h1 className="text-4xl font-black leading-tight uppercase tracking-tighter">
                 {article.title}
               </h1>
             </header>
             <div
-              className="reading-text text-2xl md:text-3xl prose prose-neutral max-w-none prose-p:mb-10 prose-img:border-4 prose-img:border-black prose-img:my-10 prose-h2:text-3xl prose-h2:font-black prose-h2:uppercase prose-h2:mt-16 prose-h2:mb-8 prose-li:mb-4"
+              className="reading-text prose prose-neutral max-w-none prose-img:border-4 prose-img:border-black prose-p:mb-8"
               dangerouslySetInnerHTML={{ __html: article.content }}
             />
-            <footer className="pt-16 border-t-8 border-black text-center space-y-10 mb-12">
-              <div className="inline-block border-4 border-black px-6 py-2">
-                <p className="font-black uppercase tracking-[0.3em] text-sm">End of Transmission</p>
-              </div>
-              <div className="space-y-4">
-                <p className="reading-text text-lg italic opacity-70">Want to see the original formatting, comments, or interactive media?</p>
-                <a
-                  href={article.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="kindle-button w-full !py-6 text-xl font-black"
-                >
-                  SOURCE SITE <ExternalLink size={20} className="ml-2" />
-                </a>
-              </div>
+            <footer className="pt-12 border-t-8 border-black text-center mb-20">
+              <p className="font-black uppercase tracking-[0.3em] text-xs mb-8">End of Transmission</p>
+              <a href={article.link} target="_blank" rel="noopener" className="kindle-button w-full">
+                VISIT SOURCE SITE <ExternalLink size={20} className="ml-2" />
+              </a>
             </footer>
           </article>
         )}
       </div>
+      {/* Reader Toolbar */}
+      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t-4 border-black z-50 flex h-16 safe-area-bottom">
+        <button onClick={handleBack} className="flex-1 flex items-center justify-center border-r-2 border-black hover:bg-black hover:text-white transition-none active:bg-black active:text-white" aria-label="Back">
+          <ArrowLeft size={24} />
+        </button>
+        <button onClick={() => setIsNightMode(!isNightMode)} className="flex-1 flex items-center justify-center border-r-2 border-black hover:bg-black hover:text-white transition-none active:bg-black active:text-white" aria-label="Toggle Night Mode">
+          {isNightMode ? <Sun size={24} /> : <Moon size={24} />}
+        </button>
+        <button onClick={() => handleZoom('out')} className="flex-1 flex items-center justify-center border-r-2 border-black hover:bg-black hover:text-white transition-none active:bg-black active:text-white" aria-label="Zoom Out">
+          <Minus size={24} />
+        </button>
+        <button onClick={() => handleZoom('in')} className="flex-1 flex items-center justify-center border-r-2 border-black hover:bg-black hover:text-white transition-none active:bg-black active:text-white" aria-label="Zoom In">
+          <Plus size={24} />
+        </button>
+        <button onClick={() => handleScroll('up')} className="flex-1 flex items-center justify-center border-r-2 border-black hover:bg-black hover:text-white transition-none active:bg-black active:text-white" aria-label="Page Up">
+          <ChevronUp size={24} />
+        </button>
+        <button onClick={() => handleScroll('down')} className="flex-1 flex items-center justify-center hover:bg-black hover:text-white transition-none active:bg-black active:text-white" aria-label="Page Down">
+          <ChevronDown size={24} />
+        </button>
+      </nav>
     </KindleLayout>
   );
 }
