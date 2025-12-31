@@ -11,25 +11,35 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 import '@/index.css'
-import { HomePage } from '@/pages/HomePage'
-
+import { LandingPage } from '@/pages/LandingPage';
+import { RegisterPage } from '@/pages/RegisterPage';
+import { UserFeedPage } from '@/pages/UserFeedPage';
+import { Toaster } from '@/components/ui/sonner';
 const queryClient = new QueryClient();
-
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <HomePage />,
+    element: <LandingPage />,
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: "/register",
+    element: <RegisterPage />,
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: "/:username",
+    element: <UserFeedPage />,
     errorElement: <RouteErrorBoundary />,
   },
 ]);
-
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ErrorBoundary>
         <RouterProvider router={router} />
+        <Toaster position="bottom-center" richColors />
       </ErrorBoundary>
     </QueryClientProvider>
   </StrictMode>,
 )
-   

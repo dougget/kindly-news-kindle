@@ -1,50 +1,53 @@
 import { Hono } from "hono";
 import { Env } from './core-utils';
-import type { DemoItem, ApiResponse } from '@shared/types';
-
+import type { User, Feed, ApiResponse, AuthResponse } from '@shared/types';
 export function userRoutes(app: Hono<{ Bindings: Env }>) {
-    app.get('/api/test', (c) => c.json({ success: true, data: { name: 'CF Workers Demo' }}));
-
-    // Demo items endpoint using Durable Object storage
-    app.get('/api/demo', async (c) => {
-        const durableObjectStub = c.env.GlobalDurableObject.get(c.env.GlobalDurableObject.idFromName("global"));
-        const data = await durableObjectStub.getDemoItems();
-        return c.json({ success: true, data } satisfies ApiResponse<DemoItem[]>);
+    const getStub = (c: any) => c.env.GlobalDurableObject.get(c.env.GlobalDurableObject.idFromName("global"));
+    app.post('/api/auth/register', async (c) => {
+        const { username, email, password } = await c.req.json();
+        if (!username || !email || !password) return c.json({ success: false, error: 'Missing fields' }, 400);
+        const stub = getStub(c);
+        const success = await stub.registerUser({ username, email, passwordHash: password }); // Simple hash mock
+        if (!success) return c.json({ success: false, error: 'Username taken' }, 400);
+        const token = await stub.createSession(username);
+        return c.json({ success: true, data: { user: { username, email }, token } satisfies AuthResponse });
     });
-
-    // Counter using Durable Object
-    app.get('/api/counter', async (c) => {
-        const durableObjectStub = c.env.GlobalDurableObject.get(c.env.GlobalDurableObject.idFromName("global"));
-        const data = await durableObjectStub.getCounterValue();
-        return c.json({ success: true, data } satisfies ApiResponse<number>);
+    app.post('/api/auth/login', async (c) => {
+        const { username, password } = await c.req.json();
+        const stub = getStub(c);
+        const user = await stub.getUser(username) as User | undefined;
+        if (!user || user.passwordHash !== password) {
+            return c.json({ success: false, error: 'Invalid credentials' }, 401);
+        }
+        const token = await stub.createSession(username);
+        return c.json({ success: true, data: { user: { username, email: user.email }, token } satisfies AuthResponse });
     });
-    
-    app.post('/api/counter/increment', async (c) => {
-        const durableObjectStub = c.env.GlobalDurableObject.get(c.env.GlobalDurableObject.idFromName("global"));
-        const data = await durableObjectStub.increment();
-        return c.json({ success: true, data } satisfies ApiResponse<number>);
+    app.get('/api/feeds/:username', async (c) => {
+        const username = c.req.param('username');
+        const stub = getStub(c);
+        const data = await stub.getFeeds(username);
+        return c.json({ success: true, data } satisfies ApiResponse<Feed[]>);
     });
-
-    // Demo item management endpoints
-    app.post('/api/demo', async (c) => {
-        const body = await c.req.json() as DemoItem;
-        const durableObjectStub = c.env.GlobalDurableObject.get(c.env.GlobalDurableObject.idFromName("global"));
-        const data = await durableObjectStub.addDemoItem(body);
-        return c.json({ success: true, data } satisfies ApiResponse<DemoItem[]>);
+    app.post('/api/feeds/:username', async (c) => {
+        const username = c.req.param('username');
+        const auth = c.req.header('Authorization');
+        const stub = getStub(c);
+        if (!auth) return c.json({ success: false, error: 'Unauthorized' }, 401);
+        const sessionUser = await stub.getUsernameBySession(auth.replace('Bearer ', ''));
+        if (sessionUser !== username) return c.json({ success: false, error: 'Forbidden' }, 403);
+        const { url, title } = await c.req.json();
+        const newFeed: Feed = { id: crypto.randomUUID(), url, title, addedAt: Date.now() };
+        const data = await stub.addFeed(username, newFeed);
+        return c.json({ success: true, data } satisfies ApiResponse<Feed[]>);
     });
-
-    app.put('/api/demo/:id', async (c) => {
-        const id = c.req.param('id');
-        const body = await c.req.json() as Partial<Omit<DemoItem, 'id'>>;
-        const durableObjectStub = c.env.GlobalDurableObject.get(c.env.GlobalDurableObject.idFromName("global"));
-        const data = await durableObjectStub.updateDemoItem(id, body);
-        return c.json({ success: true, data } satisfies ApiResponse<DemoItem[]>);
-    });
-
-    app.delete('/api/demo/:id', async (c) => {
-        const id = c.req.param('id');
-        const durableObjectStub = c.env.GlobalDurableObject.get(c.env.GlobalDurableObject.idFromName("global"));
-        const data = await durableObjectStub.deleteDemoItem(id);
-        return c.json({ success: true, data } satisfies ApiResponse<DemoItem[]>);
+    app.delete('/api/feeds/:username/:id', async (c) => {
+        const { username, id } = c.req.param();
+        const auth = c.req.header('Authorization');
+        const stub = getStub(c);
+        if (!auth) return c.json({ success: false, error: 'Unauthorized' }, 401);
+        const sessionUser = await stub.getUsernameBySession(auth.replace('Bearer ', ''));
+        if (sessionUser !== username) return c.json({ success: false, error: 'Forbidden' }, 403);
+        const data = await stub.removeFeed(username, id);
+        return c.json({ success: true, data } satisfies ApiResponse<Feed[]>);
     });
 }
