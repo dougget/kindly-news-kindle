@@ -33,7 +33,7 @@ export class GlobalDurableObject extends DurableObject {
         .trim();
       if (link) {
         items.push({
-          id: btoa(link).substring(0, 32),
+          id: btoa(link),
           title,
           link,
           pubDate,
@@ -95,9 +95,18 @@ export class GlobalDurableObject extends DurableObject {
       }
     });
     const results = await Promise.all(articlePromises);
-    const flattened = results.flat().sort((a, b) =>
+    const flattened = Array.from(
+      results.flat()
+        .reduce((map, article) => {
+          if (!map.has(article.id)) map.set(article.id, article);
+          return map;
+        }, new Map())
+    )
+    .map(([, article]) => article)
+    .sort((a, b) =>
       new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime()
-    ).slice(0, 100);
+    )
+    .slice(0, 100);
     await this.ctx.storage.put(cacheKey, {
       articles: flattened,
       timestamp: now
@@ -126,7 +135,7 @@ export class GlobalDurableObject extends DurableObject {
       .replace(/style=["'][^"']*["']/gi, '')
       .replace(/id=["'][^"']*["']/gi, '');
     return {
-      id: btoa(url).substring(0, 32),
+      id: btoa(url),
       title: title.trim(),
       link: url,
       pubDate: new Date().toISOString(),
