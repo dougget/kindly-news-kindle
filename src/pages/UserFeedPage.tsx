@@ -4,7 +4,7 @@ import { KindleLayout } from '@/components/KindleLayout';
 import { api } from '@/lib/api';
 import type { Feed, Article } from '@shared/types';
 import { toast } from 'sonner';
-import { Plus, Trash2, LogOut, Newspaper, Settings, ChevronRight, Check } from 'lucide-react';
+import { Plus, Trash2, LogOut, Newspaper, Settings, Check } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DiscoverFeeds } from '@/components/DiscoverFeeds';
 import { useReadStatusStore } from '@/hooks/use-read-status';
@@ -82,7 +82,7 @@ export function UserFeedPage() {
   };
   return (
     <KindleLayout>
-      <div className="max-w-2xl mx-auto px-4 py-4 space-y-8">
+      <div className="space-y-8">
         <div className="flex justify-between items-center border-b-4 border-black pb-4">
           <h2 className="text-2xl font-black uppercase tracking-tighter">{username}'s Portal</h2>
           {isOwner && (
@@ -143,21 +143,18 @@ export function UserFeedPage() {
                           </span>
                         )}
                       </div>
-                      <div className="flex justify-between items-start gap-4">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2 text-[10px] font-bold uppercase opacity-70 group-hover:opacity-100">
-                            <span className="truncate max-w-[150px]">{article.sourceTitle}</span>
-                            <span>•</span>
-                            <span>{new Date(article.pubDate).toLocaleDateString()}</span>
-                          </div>
-                          <h3 className="text-xl font-black leading-tight group-hover:underline pr-12">
-                            {article.title}
-                          </h3>
-                          <p className="reading-text text-sm line-clamp-2 opacity-80 group-hover:opacity-100 mt-2">
-                            {article.contentSnippet}
-                          </p>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 text-[10px] font-bold uppercase opacity-70 group-hover:opacity-100">
+                          <span className="truncate max-w-[150px]">{article.sourceTitle}</span>
+                          <span>•</span>
+                          <span>{new Date(article.pubDate).toLocaleDateString()}</span>
                         </div>
-                        <ChevronRight className="mt-1 flex-shrink-0" size={20} />
+                        <h3 className="text-xl font-black leading-tight group-hover:underline pr-12">
+                          {article.title}
+                        </h3>
+                        <p className="reading-text text-sm line-clamp-2 opacity-80 group-hover:opacity-100 mt-2">
+                          {article.contentSnippet}
+                        </p>
                       </div>
                     </Link>
                   );

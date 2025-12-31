@@ -24,7 +24,7 @@ export function HomePage() {
   };
   return (
     <KindleLayout>
-      <div className="space-y-12 max-w-2xl mx-auto">
+      <div className="space-y-16 md:space-y-24">
         <section className="space-y-4">
           <h2 className="text-4xl font-black leading-[1.0] uppercase tracking-tighter">Your Personal Newswire.</h2>
           <p className="text-xl font-medium reading-text opacity-90 leading-relaxed border-l-4 border-black pl-4 py-2">
