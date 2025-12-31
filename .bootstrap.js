@@ -78,7 +78,8 @@ function updateWranglerJsonc() {
 
 function runSetupCommands() {
     const commands = [
-    "bun add rss-parser@^3.13.0"
+    "bun add rss-parser@^3.13.0",
+    "bun add rss-parser"
 ];
     
     if (commands.length === 0) {
