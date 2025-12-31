@@ -139,16 +139,20 @@ export class GlobalDurableObject extends DurableObject {
     if (feeds.length === 0) return [];
     const articlePromises = feeds.map(async (feed) => {
       try {
+        const feedController = new AbortController();
+        setTimeout(() => feedController.abort(), 8000);
         const response = await fetch(feed.url, {
           headers: { 'User-Agent': 'KindlyNews/1.3 (Kindle; E-Ink; Aggregator)' },
-          signal: AbortSignal.timeout(8000)
+          signal: feedController.signal
         });
         let xml = await response.text();
         const contentType = response.headers.get('content-type') || '';
         if (contentType.includes('text/html') || xml.trim().startsWith('<!DOCTYPE html>')) {
           const discoveredUrl = await this.discoverRSSUrl(xml, feed.url);
           if (discoveredUrl) {
-            const retryRes = await fetch(discoveredUrl, { signal: AbortSignal.timeout(6000) });
+            const retryController = new AbortController();
+            setTimeout(() => retryController.abort(), 6000);
+            const retryRes = await fetch(discoveredUrl, { signal: retryController.signal });
             xml = await retryRes.text();
           }
         }
@@ -175,17 +179,19 @@ export class GlobalDurableObject extends DurableObject {
     return flattened;
   }
   async getArticleContent(url: string): Promise<ArticleDetail> {
+    const contentController = new AbortController();
+    setTimeout(() => contentController.abort(), 12000);
     const response = await fetch(url, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
       },
-      signal: AbortSignal.timeout(12000)
+      signal: contentController.signal
     });
     const html = await response.text();
     const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     let title = titleMatch ? titleMatch[1].replace(/<[^>]*>/g, '').trim() : 'Article';
-    // Scour for body content
+    
     let body = html
       .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
       .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
@@ -195,6 +201,14 @@ export class GlobalDurableObject extends DurableObject {
       .replace(/<aside[\s\S]*?<\/aside>/gi, '')
       .replace(/<svg[\s\S]*?<\/svg>/gi, '')
       .replace(/<iframe[\s\S]*?<\/iframe>/gi);
+
+    // BBC-specific extraction for better content quality
+    if (url.includes('bbc.co.uk') || url.includes('bbc.com')) {
+      const bbcMatch = html.match(/<main[^>]*id=["']?mainContent["']?[^>]*>([\s\S]*?)<\/main>/i);
+      if (bbcMatch) {
+        body = bbcMatch[1].replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '');
+      }
+    }
     const mainContent = body.match(/<article[^>]*>([\s\S]*?)<\/article>|<main[^>]*>([\s\S]*?)<\/main>|<div [^>]*class=["'][^"']*(?:content|article|post|entry-content|main-content)[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
     let extracted = mainContent ? (mainContent[1] || mainContent[2] || mainContent[3]) : body;
     extracted = extracted
@@ -217,6 +231,22 @@ export class GlobalDurableObject extends DurableObject {
       .replace(/&nbsp;/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+    
+    // Deduplicate repeated paragraphs
+    const paraRegex = /<p[^>]*>([\s\S]*?)<\/p>/gi;
+    paraRegex.lastIndex = 0;
+    let newContent = '';
+    let lastPara = '';
+    let match: RegExpExecArray | null;
+    while ((match = paraRegex.exec(extracted)) !== null) {
+      const para = match[1].trim();
+      if (para.slice(0, 100) !== lastPara.slice(0, 100)) {
+        newContent += match[0];
+        lastPara = para;
+      }
+    }
+    extracted = newContent || extracted;
+    
     // Prevent horizontal layout breaks
     extracted = `<div style="word-wrap: break-word; overflow-wrap: break-word; max-width: 100%; box-sizing: border-box;">${extracted || '<p>Unable to extract readable content.</p>'}</div>`;
     return {

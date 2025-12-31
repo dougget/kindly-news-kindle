@@ -57,7 +57,7 @@ export function KindleLayout({
             )}
           </header>
         )}
-        <main className={`max-w-2xl mx-auto overflow-visible ${hideHeader ? 'py-4' : 'py-8 md:py-10 lg:py-12'} ${!hideToolbar ? 'pb-32' : ''}`}>
+        <main className={`max-w-2xl mx-auto overflow-visible ${hideHeader ? 'py-4' : 'py-8 md:py-10 lg:py-12'} ${!hideToolbar ? 'pb-[calc(6rem+env(safe-area-inset-bottom,0px))]' : ''}`}>
           {children}
         </main>
         {!hideFooter && (

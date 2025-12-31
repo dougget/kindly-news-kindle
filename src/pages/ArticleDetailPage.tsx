@@ -25,6 +25,12 @@ export function ArticleDetailPage() {
   const toggleNightMode = useToggleNightMode();
   const incrementZoom = useIncrementZoom();
   const decrementZoom = useDecrementZoom();
+
+  const formatDate = (iso: string) => {
+    const d = new Date(iso);
+    const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  };
   const handlePageScroll = useCallback((direction: 'up' | 'down') => {
     const scrollAmount = window.innerHeight * 0.85;
     window.scrollBy({ top: direction === 'down' ? scrollAmount : -scrollAmount, behavior: 'auto' });
@@ -39,7 +45,7 @@ export function ArticleDetailPage() {
         setLoading(true);
         const data = await api.get<ArticleDetail>(`/api/articles/content?url=${encodeURIComponent(url)}`);
         setArticle(data);
-        if (articleId) markAsRead(articleId);
+        if (articleId && data.id === articleId) markAsRead(articleId);
       } catch (err: any) {
         toast.error('Extraction failed');
       } finally {
@@ -76,7 +82,7 @@ export function ArticleDetailPage() {
       onPageUp={() => handlePageScroll('up')}
       onPageDown={() => handlePageScroll('down')}
     >
-      <div className="max-w-2xl mx-auto pt-4 pb-32 overflow-visible">
+      <div className="max-w-2xl mx-auto pt-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] overflow-visible">
         {loading ? (
           <div className="text-center py-40 space-y-8 flex flex-col items-center">
             <Loader2 size={64} className="animate-spin text-black" />
@@ -96,7 +102,7 @@ export function ArticleDetailPage() {
             <header className="space-y-6 border-b-8 border-black pb-10">
               <div className="flex justify-between items-center text-[12px] font-black uppercase tracking-widest opacity-80">
                 <span>{article.sourceTitle}</span>
-                <span>{new Date(article.pubDate).toLocaleDateString()}</span>
+                <span>{formatDate(article.pubDate)}</span>
               </div>
               <h1 className="text-4xl md:text-5xl font-black leading-[1.1] uppercase tracking-tighter">
                 {article.title}
