@@ -1,7 +1,7 @@
 # Cloudflare Workers + React Starter
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=${repositoryUrl})  
-[cloudflarebutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/dougget/kindly-news-kindle)
 
 A production-ready full-stack starter template featuring Cloudflare Workers for the backend with Durable Objects for stateful storage, and a modern React frontend built with shadcn/ui, Tailwind CSS, and TypeScript.
 
@@ -139,7 +139,7 @@ wrangler pages domain add myapp.example.com
 
 The app will be live at `https://your-project.your-subdomain.workers.dev`. Frontend assets are automatically served as a SPA.
 
-[cloudflarebutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/dougget/kindly-news-kindle)
 
 **Pro Tip**: Use Cloudflare's Dashboard for metrics, logs, and Durable Object inspections under Workers > Your Project > Durable Objects.
 
