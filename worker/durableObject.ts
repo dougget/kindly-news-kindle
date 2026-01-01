@@ -20,8 +20,9 @@ export class GlobalDurableObject extends DurableObject {
   private toUrlSafeBase64(str: string): string {
     const bytes = new TextEncoder().encode(str);
     const binString = String.fromCodePoint.apply(null, Array.from(bytes));
-    return btoa(binString).replace(/[+/=]/g, function(m) {
-      return ({ '+': '-', '/': '_', '=': '' }[m] || '');
+    return btoa(binString).replace(/[+/=]/g, (m) => {
+      const map: Record<string, string> = { '+': '-', '/': '_', '=': '' };
+      return map[m] || '';
     });
   }
   private async discoverRSSUrl(html: string, baseUrl: string): Promise<string | null> {
@@ -105,41 +106,41 @@ export class GlobalDurableObject extends DurableObject {
     score += commaCount * 5;
     return score;
   }
-  async registerUser(userData: any): Promise<boolean> {
+  async registerUser(userData: User): Promise<boolean> {
     const key = 'user:' + userData.username;
     const existing = await this.ctx.storage.get(key);
     if (existing) return false;
-    const user = Object.assign({}, userData, { createdAt: Date.now() });
+    const user = { ...userData, createdAt: Date.now() };
     await this.ctx.storage.put(key, user);
     return true;
   }
   async getUser(username: string): Promise<User | undefined> {
-    return await this.ctx.storage.get('user:' + username);
+    return await this.ctx.storage.get<User>('user:' + username);
   }
   async getFeeds(username: string): Promise<Feed[]> {
     const key = (username === 'global' ? 'feeds:global' : 'feeds:' + username);
-    const feeds = await this.ctx.storage.get(key);
-    return (feeds as Feed[]) || [];
+    const feeds = await this.ctx.storage.get<Feed[]>(key);
+    return feeds || [];
   }
   async addFeed(username: string, feed: Feed): Promise<Feed[]> {
     const feeds = await this.getFeeds(username);
     const norm = this.normalizeUrl(feed.url);
-    if (feeds.some(function(f) { return this.normalizeUrl(f.url) === norm; }.bind(this))) {
+    if (feeds.some((f: Feed) => this.normalizeUrl(f.url) === norm)) {
       return feeds;
     }
-    const updated = feeds.concat([feed]);
+    const updated = [...feeds, feed];
     await this.ctx.storage.put('feeds:' + username, updated);
     await this.ctx.storage.delete('cache:' + username);
     return updated;
   }
   async removeFeed(username: string, feedId: string): Promise<Feed[]> {
     const feeds = await this.getFeeds(username);
-    const updated = feeds.filter(function(f) { return f.id !== feedId; });
+    const updated = feeds.filter((f: Feed) => f.id !== feedId);
     await this.ctx.storage.put('feeds:' + username, updated);
     await this.ctx.storage.delete('cache:' + username);
     return updated;
   }
-  async getAggregatedArticles(username: string, forceRefresh: boolean = false): Promise<Article[]> {
+  async getAggregatedArticles(username: string, forceRefresh = false): Promise<Article[]> {
     const cacheKey = 'cache:' + username;
     if (!forceRefresh) {
       const cached = await this.ctx.storage.get<CachedFeeds>(cacheKey);
@@ -150,8 +151,7 @@ export class GlobalDurableObject extends DurableObject {
     }
     const feeds = await this.getFeeds(username);
     if (feeds.length === 0) return [];
-    const self = this;
-    const articlePromises = feeds.map(async function(feed) {
+    const articlePromises = feeds.map(async (feed: Feed) => {
       try {
         const response = await fetch(feed.url, {
           headers: { 'User-Agent': 'KindlyNews/2.0 (Kindle; E-Ink; Aggregator)' },
@@ -159,28 +159,28 @@ export class GlobalDurableObject extends DurableObject {
         let xml = await response.text();
         const contentType = response.headers.get('content-type') || '';
         if (contentType.indexOf('text/html') !== -1 || xml.trim().indexOf('<!DOCTYPE html>') === 0) {
-          const discoveredUrl = await self.discoverRSSUrl(xml, feed.url);
+          const discoveredUrl = await this.discoverRSSUrl(xml, feed.url);
           if (discoveredUrl) {
             const retryRes = await fetch(discoveredUrl);
             xml = await retryRes.text();
           }
         }
-        return self.parseRSS(xml, feed.url);
+        return this.parseRSS(xml, feed.url);
       } catch (e) {
         return [];
       }
     });
     const results = await Promise.all(articlePromises);
     const dedupedMap = new Map<string, Article>();
-    results.forEach(function(articleList) {
-      articleList.forEach(function(article) {
+    results.forEach((articleList: Article[]) => {
+      articleList.forEach((article: Article) => {
         if (!dedupedMap.has(article.id)) {
           dedupedMap.set(article.id, article);
         }
       });
     });
     const flattened = Array.from(dedupedMap.values())
-      .sort(function(a, b) { return new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime(); })
+      .sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime())
       .slice(0, 150);
     const cacheData: CachedFeeds = {
       articles: flattened,
@@ -189,7 +189,7 @@ export class GlobalDurableObject extends DurableObject {
     await this.ctx.storage.put(cacheKey, cacheData);
     return flattened;
   }
-  async getArticleContent(url: string, legacyMode: boolean = false): Promise<ArticleDetail> {
+  async getArticleContent(url: string, legacyMode = false): Promise<ArticleDetail> {
     try {
       const response = await fetch(url, {
         headers: {
@@ -198,8 +198,8 @@ export class GlobalDurableObject extends DurableObject {
       });
       const html = await response.text();
       const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-      let title = titleMatch ? titleMatch[1].replace(/<[^>]*>/g, '').trim() : 'Article';
-      let body = html
+      const title = titleMatch ? titleMatch[1].replace(/<[^>]*>/g, '').trim() : 'Article';
+      const body = html
         .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
         .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
         .replace(/<nav[\s\S]*?<\/nav>/gi, '')
@@ -222,11 +222,11 @@ export class GlobalDurableObject extends DurableObject {
       const pt_p = legacyMode ? 'style="font-size:14pt; margin-bottom:12pt;"' : '';
       const pt_img = legacyMode ? 'style="border:2pt solid black; max-width:100%; height:auto;"' : 'class="kindle-proxied-img"';
       extracted = extracted
-        .replace(/<img[^>]+src=["']([^"']+)["'][^>]*>/gi, function(match, src) {
+        .replace(/<img[^>]+src=["']([^"']+)["'][^>]*>/gi, (_m, src) => {
           const proxyUrl = '/api/proxy/image?url=' + encodeURIComponent(src);
           return '<img src="' + proxyUrl + '" ' + pt_img + '>';
         })
-        .replace(/<([a-z0-9]+)[^>]*>/gi, function(match, tag) {
+        .replace(/<([a-z0-9]+)[^>]*>/gi, (match, tag) => {
           const t = tag.toLowerCase();
           if (t === 'img') return match;
           if (['p', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote', 'strong', 'em', 'b', 'i', 'br'].indexOf(t) !== -1) {
@@ -234,7 +234,7 @@ export class GlobalDurableObject extends DurableObject {
           }
           return '';
         })
-        .replace(/<\/([a-z0-9]+)[^>]*>/gi, function(match, tag) {
+        .replace(/<\/([a-z0-9]+)[^>]*>/gi, (_m, tag) => {
           const t = tag.toLowerCase();
           if (['p', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote', 'strong', 'em', 'b', 'i'].indexOf(t) !== -1) {
             return '</' + t + '>';
@@ -276,6 +276,6 @@ export class GlobalDurableObject extends DurableObject {
     return token;
   }
   async getUsernameBySession(token: string): Promise<string | undefined> {
-    return await this.ctx.storage.get('session:' + token);
+    return await this.ctx.storage.get<string>('session:' + token);
   }
 }

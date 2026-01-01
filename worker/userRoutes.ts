@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { Env } from './core-utils';
-import type { User, Feed, ApiResponse, AuthResponse, Article, ArticleDetail } from '@shared/types';
+import type { User, Feed, Article, AuthResponse } from '@shared/types';
 export function userRoutes(app: Hono<{ Bindings: Env }>) {
   const getStub = (c: any) => c.env.GlobalDurableObject.get(c.env.GlobalDurableObject.idFromName("global"));
   // SSR Article Route for extreme legacy Kindle compatibility
@@ -18,12 +18,12 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${article.title}</title>
     <style>
-        body { 
-            background-color: #FFFFFF; 
-            color: #000000; 
-            font-family: "Merriweather", "Georgia", serif; 
-            margin: 0; 
-            padding: 20pt; 
+        body {
+            background-color: #FFFFFF;
+            color: #000000;
+            font-family: "Merriweather", "Georgia", serif;
+            margin: 0;
+            padding: 20pt;
             line-height: 1.5;
         }
         .container { max-width: 500pt; margin: 0 auto; }
@@ -33,14 +33,14 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
         .content { font-size: 14pt; }
         .content p { margin-bottom: 18pt; }
         .kindle-proxied-img { max-width: 100%; height: auto; border: 2pt solid #000; display: block; margin: 20pt auto; }
-        .toolbar { 
-            position: fixed; bottom: 0; left: 0; right: 0; 
-            background: #FFF; border-top: 2pt solid #000; 
-            display: flex; height: 44pt; 
+        .toolbar {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: #FFF; border-top: 2pt solid #000;
+            display: flex; height: 44pt;
         }
-        .toolbar-btn { 
-            flex: 1; display: flex; align-items: center; justify-content: center; 
-            border-right: 1pt solid #000; text-decoration: none; color: #000; 
+        .toolbar-btn {
+            flex: 1; display: flex; align-items: center; justify-content: center;
+            border-right: 1pt solid #000; text-decoration: none; color: #000;
             font-weight: bold; font-size: 12pt; text-transform: uppercase;
         }
         @media print { .toolbar { display: none; } }
@@ -75,41 +75,38 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
     });
   });
   app.post('/api/auth/register', async (c) => {
-    const body = await c.req.json();
-    const username = body.username;
-    const email = body.email;
-    const password = body.password;
+    const body = await c.req.json() as any;
+    const { username, email, password } = body;
     if (!username || !email || !password) return c.json({ success: false, error: 'Missing fields' }, 400);
     const stub = getStub(c);
-    const success = await stub.registerUser({ username, email, passwordHash: password });
+    const success = await stub.registerUser({ username, email, passwordHash: password } as User);
     if (!success) return c.json({ success: false, error: 'Username taken' }, 400);
     const token = await stub.createSession(username);
-    return c.json({ success: true, data: { user: { username, email }, token } });
+    return c.json({ success: true, data: { user: { username, email }, token } as AuthResponse });
   });
   app.post('/api/auth/login', async (c) => {
-    const body = await c.req.json();
-    const username = body.username;
-    const password = body.password;
+    const body = await c.req.json() as any;
+    const { username, password } = body;
     const stub = getStub(c);
     const user = await stub.getUser(username);
     if (!user || user.passwordHash !== password) {
       return c.json({ success: false, error: 'Invalid credentials' }, 401);
     }
     const token = await stub.createSession(username);
-    return c.json({ success: true, data: { user: { username, email: user.email }, token } });
+    return c.json({ success: true, data: { user: { username, email: user.email }, token } as AuthResponse });
   });
   app.get('/api/feeds/:username', async (c) => {
     const username = c.req.param('username');
     const stub = getStub(c);
     const data = await stub.getFeeds(username);
-    return c.json({ success: true, data: data });
+    return c.json({ success: true, data });
   });
   app.get('/api/feeds/:username/articles', async (c) => {
     const username = c.req.param('username');
     const refresh = c.req.query('refresh') === 'true';
     const stub = getStub(c);
     const data = await stub.getAggregatedArticles(username, refresh);
-    const simplified = data.map((a) => {
+    const simplified = data.map((a: Article) => {
       let dateString;
       try {
         const date = new Date(a.pubDate);
@@ -117,7 +114,7 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
       } catch (e) {
         dateString = new Date().toISOString();
       }
-      return Object.assign({}, a, { pubDate: dateString.split('T')[0] });
+      return { ...a, pubDate: dateString.split('T')[0] };
     });
     return c.json({ success: true, data: simplified });
   });
@@ -126,7 +123,7 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
     if (!url) return c.json({ success: false, error: 'Missing URL' }, 400);
     const stub = getStub(c);
     const data = await stub.getArticleContent(url);
-    return c.json({ success: true, data: data });
+    return c.json({ success: true, data });
   });
   app.get('/api/proxy/image', async (c) => {
     const url = c.req.query('url');
@@ -153,23 +150,21 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
     if (!auth) return c.json({ success: false, error: 'Unauthorized' }, 401);
     const sessionUser = await stub.getUsernameBySession(auth.replace('Bearer ', ''));
     if (sessionUser !== username) return c.json({ success: false, error: 'Forbidden' }, 403);
-    const body = await c.req.json();
-    const url = body.url;
-    const title = body.title;
-    const newFeed = { id: crypto.randomUUID(), url: url, title: title || url, addedAt: Date.now() };
+    const body = await c.req.json() as any;
+    const { url, title } = body;
+    const newFeed = { id: crypto.randomUUID(), url, title: title || url, addedAt: Date.now() };
     const data = await stub.addFeed(username, newFeed);
-    return c.json({ success: true, data: data });
+    return c.json({ success: true, data });
   });
   app.delete('/api/feeds/:username/:id', async (c) => {
     const params = c.req.param();
-    const username = params.username;
-    const id = params.id;
+    const { username, id } = params;
     const auth = c.req.header('Authorization');
     const stub = getStub(c);
     if (!auth) return c.json({ success: false, error: 'Unauthorized' }, 401);
     const sessionUser = await stub.getUsernameBySession(auth.replace('Bearer ', ''));
     if (sessionUser !== username) return c.json({ success: false, error: 'Forbidden' }, 403);
     const data = await stub.removeFeed(username, id);
-    return c.json({ success: true, data: data });
+    return c.json({ success: true, data });
   });
 }

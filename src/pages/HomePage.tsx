@@ -9,8 +9,8 @@ export function HomePage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   useEffect(() => {
-    var token = localStorage.getItem('kindly_token');
-    var user = localStorage.getItem('kindly_user');
+    const token = localStorage.getItem('kindly_token');
+    const user = localStorage.getItem('kindly_user');
     if (token && user) {
       navigate('/' + user, { replace: true });
     }
@@ -48,7 +48,7 @@ export function HomePage() {
                 className="kindle-input"
                 name="username"
                 value={username}
-                onChange={function(e){ setUsername(e.target.value); }}
+                onChange={(e) => setUsername(e.target.value)}
                 required
                 autoComplete="username"
                 placeholder="READER NAME"
@@ -66,7 +66,7 @@ export function HomePage() {
                 className="kindle-input"
                 name="password"
                 value={password}
-                onChange={function(e){ setPassword(e.target.value); }}
+                onChange={(e) => setPassword(e.target.value)}
                 required
                 autoComplete="current-password"
                 placeholder="••••••••"
