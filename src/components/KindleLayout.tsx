@@ -1,8 +1,9 @@
 import React, { useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { KindleToolbar } from './KindleToolbar';
-import { useIsNightMode, useZoomLevel } from '@/hooks/use-reader-store';
+import { useIsNightMode, useZoomLevel, useIsFlashing, useTriggerFlash } from '@/hooks/use-reader-store';
+import { cn } from '@/lib/utils';
 interface KindleLayoutProps {
   children: React.ReactNode;
   showBack?: boolean;
@@ -13,10 +14,10 @@ interface KindleLayoutProps {
   onPageDown?: () => void;
   showZoom?: boolean;
 }
-export function KindleLayout({ 
-  children, 
-  showBack, 
-  hideHeader = false, 
+export function KindleLayout({
+  children,
+  showBack,
+  hideHeader = false,
   hideFooter = false,
   hideToolbar = false,
   onPageUp,
@@ -24,8 +25,11 @@ export function KindleLayout({
   showZoom = false
 }: KindleLayoutProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const isNightMode = useIsNightMode();
   const zoomLevel = useZoomLevel();
+  const isFlashing = useIsFlashing();
+  const triggerFlash = useTriggerFlash();
   useEffect(() => {
     if (isNightMode) {
       document.body.classList.add('kindle-night-mode');
@@ -36,16 +40,23 @@ export function KindleLayout({
   useEffect(() => {
     document.documentElement.style.setProperty('--reader-font-size', `${zoomLevel}rem`);
   }, [zoomLevel]);
+  // Trigger anti-ghosting flash on every route change
+  useEffect(() => {
+    triggerFlash();
+  }, [location.pathname, triggerFlash]);
   return (
-    <div className="min-h-screen bg-white text-black font-sans selection:bg-black selection:text-white overflow-visible">
+    <div className={cn(
+      "min-h-screen bg-white text-black font-sans selection:bg-black selection:text-white no-scrollbar",
+      isFlashing && "kindle-flash"
+    )}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {!hideHeader && (
-          <header className="max-w-2xl mx-auto border-b-4 border-black py-8 md:py-10 lg:py-12 flex justify-between items-end">
+          <header className="max-w-2xl mx-auto border-b-4 border-black py-8 flex justify-between items-end">
             <div>
               <Link to="/" className="text-3xl font-black tracking-tighter hover:bg-black hover:text-white px-1">
                 KINDLY NEWS
               </Link>
-              <p className="text-[10px] font-bold mt-1 tracking-[0.2em] uppercase opacity-70">The E-Ink Aggregator</p>
+              <p className="text-[10px] font-bold mt-1 tracking-[0.2em] uppercase opacity-70">Anti-Ghosting Enabled</p>
             </div>
             {showBack && (
               <button
@@ -57,19 +68,23 @@ export function KindleLayout({
             )}
           </header>
         )}
-        <main className={`max-w-2xl mx-auto overflow-visible ${hideHeader ? 'py-4' : 'py-8 md:py-10 lg:py-12'} ${!hideToolbar ? 'pb-[calc(6rem+env(safe-area-inset-bottom,0px))]' : ''}`}>
+        <main className={cn(
+          "max-w-2xl mx-auto",
+          hideHeader ? 'py-4' : 'py-8',
+          !hideToolbar ? 'pb-32' : ''
+        )}>
           {children}
         </main>
         {!hideFooter && (
-          <footer className="max-w-2xl mx-auto border-t-2 border-black py-8 md:py-10 lg:py-12 text-center mt-12 mb-8">
+          <footer className="max-w-2xl mx-auto border-t-2 border-black py-12 text-center mt-12 mb-8">
             <p className="text-[10px] font-bold uppercase tracking-[0.3em] opacity-60">
-              Optimized for paper-like reading.
+              Kindle Extreme Mode v2.0
             </p>
           </footer>
         )}
       </div>
       {!hideToolbar && (
-        <KindleToolbar 
+        <KindleToolbar
           onBack={showBack ? () => navigate(-1) : undefined}
           onPageUp={onPageUp}
           onPageDown={onPageDown}

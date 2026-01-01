@@ -30,9 +30,15 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
   });
   app.get('/api/feeds/:username/articles', async (c) => {
     const username = c.req.param('username');
+    const refresh = c.req.query('refresh') === 'true';
     const stub = getStub(c);
-    const data = await stub.getAggregatedArticles(username);
-    return c.json({ success: true, data } satisfies ApiResponse<Article[]>);
+    const data = await stub.getAggregatedArticles(username, refresh);
+    // Simplify dates for Kindle compatibility
+    const simplified = data.map(a => ({
+      ...a,
+      pubDate: new Date(a.pubDate).toISOString().split('T')[0]
+    }));
+    return c.json({ success: true, data: simplified } satisfies ApiResponse<Article[]>);
   });
   app.get('/api/articles/content', async (c) => {
     const url = c.req.query('url');
@@ -40,6 +46,24 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
     const stub = getStub(c);
     const data = await stub.getArticleContent(url);
     return c.json({ success: true, data } satisfies ApiResponse<ArticleDetail>);
+  });
+  app.get('/api/proxy/image', async (c) => {
+    const url = c.req.query('url');
+    if (!url) return c.text('Missing URL', 400);
+    try {
+      const response = await fetch(url, {
+        headers: { 'User-Agent': 'KindlyNews/2.0 ImageProxy' }
+      });
+      if (!response.ok) return c.text('Failed to fetch image', 502);
+      const blob = await response.blob();
+      const headers = new Headers();
+      headers.set('Content-Type', response.headers.get('Content-Type') || 'image/jpeg');
+      headers.set('Cache-Control', 'public, max-age=86400');
+      headers.set('Access-Control-Allow-Origin', '*');
+      return new Response(blob, { headers });
+    } catch (e) {
+      return c.text('Proxy error', 500);
+    }
   });
   app.post('/api/feeds/:username', async (c) => {
     const username = c.req.param('username');

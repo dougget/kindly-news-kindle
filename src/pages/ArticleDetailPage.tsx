@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { KindleLayout } from '@/components/KindleLayout';
 import { api } from '@/lib/api';
@@ -8,8 +8,10 @@ import { useReadStatusStore } from '@/hooks/use-read-status';
 import {
   useToggleNightMode,
   useIncrementZoom,
-  useDecrementZoom
+  useDecrementZoom,
+  useTriggerFlash
 } from '@/hooks/use-reader-store';
+import { formatKindleDate } from '@/lib/utils';
 import {
   Loader2,
   ExternalLink
@@ -25,16 +27,17 @@ export function ArticleDetailPage() {
   const toggleNightMode = useToggleNightMode();
   const incrementZoom = useIncrementZoom();
   const decrementZoom = useDecrementZoom();
-
-  const formatDate = (iso: string) => {
-    const d = new Date(iso);
-    const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-    return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-  };
+  const triggerFlash = useTriggerFlash();
   const handlePageScroll = useCallback((direction: 'up' | 'down') => {
-    const scrollAmount = window.innerHeight * 0.85;
-    window.scrollBy({ top: direction === 'down' ? scrollAmount : -scrollAmount, behavior: 'auto' });
-  }, []);
+    // Strict viewport height pagination
+    const scrollAmount = window.innerHeight * 0.9;
+    window.scrollBy({ 
+      top: direction === 'down' ? scrollAmount : -scrollAmount, 
+      behavior: 'auto' 
+    });
+    // Flash to prevent ghosting on every scroll action
+    triggerFlash();
+  }, [triggerFlash]);
   const handleBack = useCallback(() => {
     navigate(`/${username}`);
   }, [navigate, username]);
@@ -65,8 +68,8 @@ export function ArticleDetailPage() {
         e.preventDefault();
         handlePageScroll('up');
       }
-      if (e.key === '+' || e.key === '=') incrementZoom();
-      if (e.key === '-' || e.key === '_') decrementZoom();
+      if (e.key === '+' || e.key === '=') { e.preventDefault(); incrementZoom(); }
+      if (e.key === '-' || e.key === '_') { e.preventDefault(); decrementZoom(); }
       if (e.key === 'b' || e.key === 'Escape') handleBack();
       if (e.key === 'n') toggleNightMode();
     };
@@ -82,17 +85,17 @@ export function ArticleDetailPage() {
       onPageUp={() => handlePageScroll('up')}
       onPageDown={() => handlePageScroll('down')}
     >
-      <div className="max-w-2xl mx-auto pt-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] overflow-visible">
+      <div className="max-w-2xl mx-auto pt-4 pb-12 overflow-visible">
         {loading ? (
           <div className="text-center py-40 space-y-8 flex flex-col items-center">
             <Loader2 size={64} className="animate-spin text-black" />
             <h2 className="text-3xl font-black uppercase tracking-widest">REFINING TEXT...</h2>
-            <p className="text-sm font-bold opacity-60">Removing distractions for E-Ink</p>
+            <p className="text-sm font-bold opacity-60">Optimizing for E-Ink</p>
           </div>
         ) : !article ? (
           <div className="text-center py-24 border-8 border-black bg-white px-8">
             <h2 className="text-4xl font-black uppercase tracking-tight">ACCESS ERROR</h2>
-            <p className="mt-8 reading-text text-xl">The requested content could not be parsed into reader mode.</p>
+            <p className="mt-8 reading-text text-xl">Content extraction failed.</p>
             <a href={url || '#'} target="_blank" rel="noopener" className="kindle-button w-full mt-12 !py-6">
               OPEN DIRECTLY <ExternalLink size={24} className="ml-3" />
             </a>
@@ -102,15 +105,15 @@ export function ArticleDetailPage() {
             <header className="space-y-6 border-b-8 border-black pb-10">
               <div className="flex justify-between items-center text-[12px] font-black uppercase tracking-widest opacity-80">
                 <span>{article.sourceTitle}</span>
-                <span>{formatDate(article.pubDate)}</span>
+                <span>{formatKindleDate(article.pubDate)}</span>
               </div>
               <h1 className="text-4xl md:text-5xl font-black leading-[1.1] uppercase tracking-tighter">
                 {article.title}
               </h1>
             </header>
-            <div className="reading-text prose prose-neutral max-w-none prose-img:border-4 prose-img:border-black prose-p:mb-10 prose-headings:uppercase prose-headings:font-black prose-headings:tracking-tighter prose-li:mb-4 prose-ul:list-disc prose-ol:list-decimal">
+            <div className="reading-text prose prose-neutral max-w-none prose-img:border-4 prose-img:border-black prose-p:mb-10 prose-headings:uppercase prose-headings:font-black prose-headings:tracking-tighter prose-li:mb-4">
               <div
-                className="article-content-wrapper"
+                className="article-content-wrapper no-scrollbar"
                 style={{ fontSize: 'var(--reader-font-size)' }}
                 dangerouslySetInnerHTML={{ __html: article.content }}
               />
@@ -118,7 +121,7 @@ export function ArticleDetailPage() {
             <footer className="pt-16 border-t-8 border-black text-center mt-20">
               <p className="font-black uppercase tracking-[0.4em] text-sm mb-12">End of Transmission</p>
               <div className="space-y-4">
-                <a href={article.link} target="_blank" rel="noopener" className="kindle-button w-full !py-6 !text-xl transition-none active:bg-black active:text-white">
+                <a href={article.link} target="_blank" rel="noopener" className="kindle-button w-full !py-6 !text-xl">
                   VISIT ORIGINAL SITE <ExternalLink size={24} className="ml-3" />
                 </a>
                 <button onClick={handleBack} className="kindle-button w-full !py-6 !text-xl !bg-white !text-black border-4">
