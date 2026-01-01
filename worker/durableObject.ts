@@ -92,7 +92,7 @@ export class GlobalDurableObject extends DurableObject {
   private scoreContent(html: string): number {
     let score = 0;
     const plainText = html.replace(/<[^>]*>/g, '');
-    score += plainText.length / 50; 
+    score += plainText.length / 50;
     const pCount = (html.match(/<p/g) || []).length;
     score += pCount * 20;
     const commaCount = (plainText.match(/,/g) || []).length;
@@ -172,72 +172,85 @@ export class GlobalDurableObject extends DurableObject {
     const flattened = Array.from(dedupedMap.values())
       .sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime())
       .slice(0, 150);
-    await this.ctx.storage.put(cacheKey, {
+    const cacheData: CachedFeeds = {
       articles: flattened,
       timestamp: Date.now()
-    });
+    };
+    await this.ctx.storage.put(cacheKey, cacheData);
     return flattened;
   }
   async getArticleContent(url: string): Promise<ArticleDetail> {
-    const response = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    try {
+      const response = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        }
+      });
+      const html = await response.text();
+      const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      let title = titleMatch ? titleMatch[1].replace(/<[^>]*>/g, '').trim() : 'Article';
+      let body = html
+        .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+        .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
+        .replace(/<nav[\s\S]*?<\/nav>/gi, '')
+        .replace(/<footer[\s\S]*?<\/footer>/gi, '')
+        .replace(/<header[\s\S]*?<\/header>/gi, '')
+        .replace(/<aside[\s\S]*?<\/aside>/gi, '')
+        .replace(/on\w+="[^"]*"/gi, '')
+        .replace(/style="[^"]*"/gi, '');
+      const containerMatches = body.matchAll(/<(div|section|article|main)[^>]*>([\s\S]*?)<\/\1>/gi);
+      let bestContent = '';
+      let maxScore = -1;
+      for (const match of containerMatches) {
+        const content = match[2];
+        const score = this.scoreContent(content);
+        if (score > maxScore) {
+          maxScore = score;
+          bestContent = content;
+        }
       }
-    });
-    const html = await response.text();
-    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    let title = titleMatch ? titleMatch[1].replace(/<[^>]*>/g, '').trim() : 'Article';
-    let body = html
-      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-      .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
-      .replace(/<nav[\s\S]*?<\/nav>/gi, '')
-      .replace(/<footer[\s\S]*?<\/footer>/gi, '')
-      .replace(/<header[\s\S]*?<\/header>/gi, '')
-      .replace(/<aside[\s\S]*?<\/aside>/gi)
-      .replace(/on\w+="[^"]*"/gi, '') // Strip event handlers
-      .replace(/style="[^"]*"/gi, ''); // Strip inline styles
-    const containerMatches = body.matchAll(/<(div|section|article|main)[^>]*>([\s\S]*?)<\/\1>/gi);
-    let bestContent = '';
-    let maxScore = -1;
-    for (const match of containerMatches) {
-      const content = match[2];
-      const score = this.scoreContent(content);
-      if (score > maxScore) {
-        maxScore = score;
-        bestContent = content;
-      }
+      let extracted = bestContent || body;
+      extracted = extracted
+        .replace(/<img[^>]+src=["']([^"']+)["'][^>]*>/gi, (match, src) => {
+          const proxyUrl = `/api/proxy/image?url=${encodeURIComponent(src)}`;
+          return `<img src="${proxyUrl}" class="kindle-proxied-img">`;
+        })
+        .replace(/<([a-z0-9]+)[^>]*>/gi, (match, tag) => {
+          if (tag === 'img') return match;
+          if (['p', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote', 'strong', 'em', 'b', 'i', 'br'].includes(tag.toLowerCase())) {
+            return `<${tag.toLowerCase()} class="kindle-content">`;
+          }
+          return '';
+        })
+        .replace(/<\/([a-z0-9]+)[^>]*>/gi, (match, tag) => {
+          if (['p', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote', 'strong', 'em', 'b', 'i'].includes(tag.toLowerCase())) {
+            return `</${tag.toLowerCase()}>`;
+          }
+          return '';
+        })
+        .replace(/<a>(.*?)<\/a>/gi, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return {
+        id: this.toUrlSafeBase64(url),
+        title: title.trim(),
+        link: url,
+        pubDate: new Date().toISOString(),
+        contentSnippet: extracted.replace(/<[^>]*>/g, '').slice(0, 250).trim(),
+        sourceTitle: new URL(url).hostname.replace(/^www\./,''),
+        content: `<div class="kindle-article-body">${extracted || '<p>Unable to extract readable content.</p>'}</div>`
+      };
+    } catch (e) {
+      return {
+        id: this.toUrlSafeBase64(url),
+        title: 'Content Extraction Failed',
+        link: url,
+        pubDate: new Date().toISOString(),
+        contentSnippet: 'Extraction error.',
+        sourceTitle: 'Error',
+        content: '<div class="kindle-article-body"><p>Content could not be extracted from the source URL.</p></div>'
+      };
     }
-    let extracted = bestContent || body;
-    extracted = extracted
-      .replace(/<img[^>]+src=["']([^"']+)["'][^>]*>/gi, (match, src) => {
-        const proxyUrl = `/api/proxy/image?url=${encodeURIComponent(src)}`;
-        return `<img src="${proxyUrl}" class="kindle-proxied-img">`;
-      })
-      .replace(/<([a-z0-9]+)[^>]*>/gi, (match, tag) => {
-        if (tag === 'img') return match;
-        if (['p', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote', 'strong', 'em', 'b', 'i', 'br'].includes(tag.toLowerCase())) {
-          return `<${tag.toLowerCase()} class="kindle-content">`;
-        }
-        return '';
-      })
-      .replace(/<\/([a-z0-9]+)[^>]*>/gi, (match, tag) => {
-        if (['p', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote', 'strong', 'em', 'b', 'i'].includes(tag.toLowerCase())) {
-          return `</${tag.toLowerCase()}>`;
-        }
-        return '';
-      })
-      .replace(/<a>(.*?)<\/a>/gi, '$1')
-      .replace(/\s+/g, ' ')
-      .trim();
-    return {
-      id: this.toUrlSafeBase64(url),
-      title: title.trim(),
-      link: url,
-      pubDate: new Date().toISOString(),
-      contentSnippet: extracted.replace(/<[^>]*>/g, '').slice(0, 250).trim(),
-      sourceTitle: new URL(url).hostname.replace(/^www\./,''),
-      content: `<div class="kindle-article-body">${extracted || '<p>Unable to extract readable content.</p>'}</div>`
-    };
   }
   async createSession(username: string): Promise<string> {
     const array = new Uint8Array(16);

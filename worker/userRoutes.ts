@@ -33,11 +33,20 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
     const refresh = c.req.query('refresh') === 'true';
     const stub = getStub(c);
     const data = await stub.getAggregatedArticles(username, refresh);
-    // Simplify dates for Kindle compatibility
-    const simplified = data.map(a => ({
-      ...a,
-      pubDate: new Date(a.pubDate).toISOString().split('T')[0]
-    }));
+    // Simplify dates for Kindle compatibility with explicit mapping type
+    const simplified = data.map((a: Article) => {
+      let dateString: string;
+      try {
+        const date = new Date(a.pubDate);
+        dateString = isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
+      } catch {
+        dateString = new Date().toISOString();
+      }
+      return {
+        ...a,
+        pubDate: dateString.split('T')[0]
+      };
+    });
     return c.json({ success: true, data: simplified } satisfies ApiResponse<Article[]>);
   });
   app.get('/api/articles/content', async (c) => {

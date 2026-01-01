@@ -8,6 +8,7 @@ import { Plus, Trash2, LogOut, Newspaper, Settings, Check, Loader2, RefreshCw } 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DiscoverFeeds } from '@/components/DiscoverFeeds';
 import { useReadStatusStore } from '@/hooks/use-read-status';
+import { formatKindleDate } from '@/lib/utils';
 export function UserFeedPage() {
   const { username } = useParams();
   const [feeds, setFeeds] = useState<Feed[]>([]);
@@ -104,31 +105,31 @@ export function UserFeedPage() {
             <p className="text-[10px] font-bold uppercase tracking-widest opacity-50">Authenticated Portal</p>
           </div>
           {isOwner && (
-            <button onClick={handleLogout} className="kindle-button !px-6 !py-2 !min-h-0 !text-xs !bg-white !text-black">
+            <button onClick={handleLogout} className="kindle-button !px-6 !py-2 !min-h-0 !text-xs !bg-white !text-black transition-none active:bg-black active:text-white">
               <LogOut size={14} className="mr-2" /> EXIT
             </button>
           )}
         </div>
         <Tabs defaultValue="news" className="space-y-8">
           <TabsList className="w-full h-auto bg-transparent border-b-4 border-black p-0 rounded-none flex">
-            <TabsTrigger value="news" className="flex-1 kindle-button !min-h-[64px] data-[state=active]:bg-black data-[state=active]:text-white rounded-none border-b-0 py-4 text-sm font-black uppercase">
+            <TabsTrigger value="news" className="flex-1 kindle-button !min-h-[64px] data-[state=active]:bg-black data-[state=active]:text-white rounded-none border-b-0 py-4 text-sm font-black uppercase transition-none">
               <Newspaper size={18} className="mr-2" /> NEWS
             </TabsTrigger>
             {isOwner && (
-              <TabsTrigger value="settings" className="flex-1 kindle-button !min-h-[64px] data-[state=active]:bg-black data-[state=active]:text-white rounded-none border-b-0 py-4 text-sm font-black uppercase">
+              <TabsTrigger value="settings" className="flex-1 kindle-button !min-h-[64px] data-[state=active]:bg-black data-[state=active]:text-white rounded-none border-b-0 py-4 text-sm font-black uppercase transition-none">
                 <Settings size={18} className="mr-2" /> SOURCES
               </TabsTrigger>
             )}
-            <TabsTrigger value="discover" className="flex-1 kindle-button !min-h-[64px] data-[state=active]:bg-black data-[state=active]:text-white rounded-none border-b-0 py-4 text-sm font-black uppercase">
+            <TabsTrigger value="discover" className="flex-1 kindle-button !min-h-[64px] data-[state=active]:bg-black data-[state=active]:text-white rounded-none border-b-0 py-4 text-sm font-black uppercase transition-none">
               DISCOVER
             </TabsTrigger>
           </TabsList>
           <TabsContent value="news" className="space-y-8 focus:outline-none">
             <div className="flex justify-between items-center px-1">
               <p className="text-[11px] font-black uppercase tracking-[0.2em] opacity-60">Latest Transmissions</p>
-              <button 
-                onClick={handleRefresh} 
-                className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.2em] hover:bg-black hover:text-white px-2 py-1"
+              <button
+                onClick={handleRefresh}
+                className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.2em] hover:bg-black hover:text-white px-2 py-1 transition-none"
                 disabled={refreshing}
               >
                 <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} /> {refreshing ? "SYNCING..." : "REFRESH"}
@@ -156,7 +157,7 @@ export function UserFeedPage() {
                     >
                       <div className="absolute top-6 right-6">
                         {isRead ? (
-                          <div className="bg-black text-white p-1 border-2 border-white group-active:bg-white group-active:text-black">
+                          <div className="bg-black text-white p-1 border-2 border-white group-active:border-black group-active:bg-white group-active:text-black">
                              <Check size={16} />
                           </div>
                         ) : (
@@ -169,7 +170,7 @@ export function UserFeedPage() {
                         <div className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-widest opacity-70 group-active:opacity-100">
                           <span className="border-b-2 border-black group-active:border-white truncate max-w-[150px]">{article.sourceTitle}</span>
                           <span className="opacity-40">/</span>
-                          <span>{new Date(article.pubDate).toLocaleDateString()}</span>
+                          <span>{formatKindleDate(article.pubDate)}</span>
                         </div>
                         <h3 className="text-3xl font-black leading-tight uppercase group-active:underline decoration-4 pr-12">
                           {article.title}
@@ -196,7 +197,7 @@ export function UserFeedPage() {
                   <label className="text-[11px] font-black uppercase tracking-widest opacity-60">Source Label</label>
                   <input className="kindle-input !text-xl !py-5" placeholder="Custom Name (Optional)" value={newFeedTitle} onChange={e => setNewFeedTitle(e.target.value)} />
                 </div>
-                <button type="submit" className="kindle-button w-full !py-6 !text-xl" disabled={addingFeed}>
+                <button type="submit" className="kindle-button w-full !py-6 !text-xl transition-none" disabled={addingFeed}>
                   {addingFeed ? <Loader2 className="animate-spin mr-3" /> : <Plus size={24} className="mr-3" />}
                   {addingFeed ? 'CONNECTING...' : 'ADD CONNECTION'}
                 </button>
@@ -214,7 +215,7 @@ export function UserFeedPage() {
                         <p className="text-2xl font-black uppercase truncate break-all">{feed.title}</p>
                         <p className="text-[12px] font-mono opacity-60 truncate mt-2 break-all">{feed.url}</p>
                       </div>
-                      <button onClick={() => handleDeleteFeed(feed.id)} className="kindle-button !p-5 !min-h-[64px] border-4 hover:bg-black hover:text-white transition-none" aria-label="Remove">
+                      <button onClick={() => handleDeleteFeed(feed.id)} className="kindle-button !p-5 !min-h-[64px] border-4 transition-none active:bg-black active:text-white" aria-label="Remove">
                         <Trash2 size={24} />
                       </button>
                     </div>
