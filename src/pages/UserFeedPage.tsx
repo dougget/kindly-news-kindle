@@ -4,11 +4,11 @@ import { KindleLayout } from '@/components/KindleLayout';
 import { api } from '@/lib/api';
 import type { Feed, Article } from '@shared/types';
 import { toast } from 'sonner';
-import { Plus, Trash2, LogOut, Newspaper, Settings, Check, Loader2, RefreshCw } from 'lucide-react';
+import { Plus, Trash2, LogOut, Newspaper, Settings, Check, Loader2, RefreshCw, Zap } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DiscoverFeeds } from '@/components/DiscoverFeeds';
 import { useReadStatusStore } from '@/hooks/use-read-status';
-import { formatKindleDate } from '@/lib/utils';
+import { formatKindleDate, getArticleUrl } from '@/lib/utils';
 export function UserFeedPage() {
   const { username } = useParams();
   const [feeds, setFeeds] = useState<Feed[]>([]);
@@ -19,6 +19,7 @@ export function UserFeedPage() {
   const [newFeedUrl, setNewFeedUrl] = useState('');
   const [newFeedTitle, setNewFeedTitle] = useState('');
   const [isOwner, setIsOwner] = useState(false);
+  const [forceSSR, setForceSSR] = useState(localStorage.getItem('kindly_force_ssr') === 'true');
   const navigate = useNavigate();
   const readArticleIds = useReadStatusStore(s => s.readArticleIds);
   const loadFeeds = useCallback(async () => {
@@ -33,7 +34,7 @@ export function UserFeedPage() {
     try {
       if (force) setRefreshing(true);
       else setLoading(true);
-      const endpoint = `/api/feeds/${username}/articles${force ? '?refresh=true' : ''}`;
+      const endpoint = `/api/feeds/${username}/articles` + (force ? '?refresh=true' : '');
       const data = await api.get<Article[]>(endpoint);
       setArticles(data);
     } catch (err: any) {
@@ -50,6 +51,12 @@ export function UserFeedPage() {
     loadArticles();
     window.scrollTo(0, 0);
   }, [username, loadFeeds, loadArticles]);
+  const toggleSSR = () => {
+    const newValue = !forceSSR;
+    setForceSSR(newValue);
+    localStorage.setItem('kindly_force_ssr', newValue ? 'true' : 'false');
+    toast.info(newValue ? 'Extreme Mode Enabled' : 'Standard Mode Enabled');
+  };
   const handlePageScroll = (direction: 'up' | 'down') => {
     const scrollAmount = window.innerHeight * 0.8;
     window.scrollBy({ top: direction === 'down' ? scrollAmount : -scrollAmount, behavior: 'auto' });
@@ -57,7 +64,6 @@ export function UserFeedPage() {
   const handleRefresh = () => {
     if (refreshing) return;
     loadArticles(true);
-    toast.success('Syncing Portal...');
   };
   const performAddFeed = async (url: string, title: string) => {
     try {
@@ -67,7 +73,7 @@ export function UserFeedPage() {
         title: title || url
       });
       setFeeds(data);
-      toast.success(`Connected: ${title || url}`);
+      toast.success('Connected');
       await loadArticles(true);
     } catch (err: any) {
       toast.error(err.message || 'Connection failed.');
@@ -143,16 +149,16 @@ export function UserFeedPage() {
             ) : articles.length === 0 ? (
               <div className="text-center py-24 border-4 border-dashed border-black px-8 bg-white space-y-4">
                 <p className="text-2xl font-black uppercase">Newswire Empty</p>
-                <p className="reading-text text-lg opacity-80">You haven't added any RSS sources yet. Use the "Sources" or "Discover" tab to populate your portal.</p>
               </div>
             ) : (
               <div className="grid gap-10">
                 {articles.map((article) => {
                   const isRead = readArticleIds.includes(article.id);
+                  const targetUrl = getArticleUrl(username || '', article.id, article.link);
                   return (
-                    <Link
+                    <a
                       key={article.id}
-                      to={`/${username}/article/${article.id}?url=${encodeURIComponent(article.link)}`}
+                      href={targetUrl}
                       className="kindle-card block border-4 transition-none active:bg-black active:text-white group relative"
                     >
                       <div className="absolute top-6 right-6">
@@ -179,11 +185,20 @@ export function UserFeedPage() {
                           {article.contentSnippet}
                         </p>
                       </div>
-                    </Link>
+                    </a>
                   );
                 })}
               </div>
             )}
+            <div className="pt-12 text-center">
+               <button 
+                 onClick={toggleSSR} 
+                 className={`text-[10px] font-black uppercase tracking-widest px-4 py-2 border-2 ${forceSSR ? 'bg-black text-white' : 'bg-white text-black'} border-black`}
+               >
+                 <Zap size={10} className="inline mr-2" /> {forceSSR ? 'Legacy Mode: ON' : 'Legacy Mode: OFF'}
+               </button>
+               <p className="text-[8px] font-bold uppercase mt-2 opacity-40">Enable if React UI is slow on your device</p>
+            </div>
           </TabsContent>
           <TabsContent value="settings" className="space-y-12 focus:outline-none">
             <section className="kindle-card space-y-8 border-4 bg-white">
@@ -193,35 +208,10 @@ export function UserFeedPage() {
                   <label className="text-[11px] font-black uppercase tracking-widest opacity-60">RSS Endpoint or URL</label>
                   <input className="kindle-input !text-xl !py-5" placeholder="https://domain.com/feed" value={newFeedUrl} onChange={e => setNewFeedUrl(e.target.value)} required />
                 </div>
-                <div className="space-y-3">
-                  <label className="text-[11px] font-black uppercase tracking-widest opacity-60">Source Label</label>
-                  <input className="kindle-input !text-xl !py-5" placeholder="Custom Name (Optional)" value={newFeedTitle} onChange={e => setNewFeedTitle(e.target.value)} />
-                </div>
                 <button type="submit" className="kindle-button w-full !py-6 !text-xl transition-none" disabled={addingFeed}>
-                  {addingFeed ? <Loader2 className="animate-spin mr-3" /> : <Plus size={24} className="mr-3" />}
                   {addingFeed ? 'CONNECTING...' : 'ADD CONNECTION'}
                 </button>
               </form>
-            </section>
-            <section className="space-y-8">
-              <h3 className="text-2xl font-black uppercase border-b-8 border-black pb-4">Subscriptions</h3>
-              {feeds.length === 0 ? (
-                <p className="text-center py-20 opacity-60 font-black text-2xl uppercase border-4 border-dashed border-black">No Active Sources</p>
-              ) : (
-                <div className="grid gap-6">
-                  {feeds.map(feed => (
-                    <div key={feed.id} className="kindle-card flex justify-between items-center p-8 bg-white border-4">
-                      <div className="truncate pr-8 flex-1">
-                        <p className="text-2xl font-black uppercase truncate break-all">{feed.title}</p>
-                        <p className="text-[12px] font-mono opacity-60 truncate mt-2 break-all">{feed.url}</p>
-                      </div>
-                      <button onClick={() => handleDeleteFeed(feed.id)} className="kindle-button !p-5 !min-h-[64px] border-4 transition-none active:bg-black active:text-white" aria-label="Remove">
-                        <Trash2 size={24} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
             </section>
           </TabsContent>
           <TabsContent value="discover" className="space-y-8 focus:outline-none">

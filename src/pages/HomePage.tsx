@@ -9,20 +9,20 @@ export function HomePage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   useEffect(() => {
-    const token = localStorage.getItem('kindly_token');
-    const user = localStorage.getItem('kindly_user');
+    var token = localStorage.getItem('kindly_token');
+    var user = localStorage.getItem('kindly_user');
     if (token && user) {
-      navigate(`/${user}`, { replace: true });
+      navigate('/' + user, { replace: true });
     }
   }, [navigate]);
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     try {
-      const data = await api.post<any>('/api/auth/login', { username, password });
+      const data = await api.post<any>('/api/auth/login', { username: username, password: password });
       localStorage.setItem('kindly_token', data.token);
       localStorage.setItem('kindly_user', username);
-      navigate(`/${username}`);
+      navigate('/' + username);
     } catch (err: any) {
       toast.error(err.message || 'Login failed');
     } finally {
@@ -35,7 +35,7 @@ export function HomePage() {
         <section className="space-y-4">
           <h2 className="text-4xl font-black leading-[1.0] uppercase tracking-tighter">Your Personal Newswire.</h2>
           <p className="text-xl font-medium reading-text opacity-90 leading-relaxed border-l-4 border-black pl-4 py-2">
-            Simple, high-contrast, and fast. Built specifically for reading on experimental browsers and E-Ink displays. Aggregate your favorite RSS feeds into a single, distraction-free stream.
+            Simple, high-contrast, and fast. Built specifically for reading on experimental browsers and E-Ink displays.
           </p>
         </section>
         <section className="kindle-card space-y-6">
@@ -46,8 +46,9 @@ export function HomePage() {
               <input
                 type="text"
                 className="kindle-input"
+                name="username"
                 value={username}
-                onChange={e => setUsername(e.target.value)}
+                onChange={function(e){ setUsername(e.target.value); }}
                 required
                 autoComplete="username"
                 placeholder="READER NAME"
@@ -56,15 +57,16 @@ export function HomePage() {
             <div className="space-y-2">
               <div className="flex justify-between items-center">
                 <label className="text-[10px] font-bold uppercase tracking-widest opacity-60">Password</label>
-                <Link to="/forgot-password" className="text-[10px] font-bold uppercase underline hover:bg-black hover:text-white px-1">
+                <Link to="/forgot-password" style={{fontSize: '10px'}} className="font-bold uppercase underline hover:bg-black hover:text-white px-1">
                   Forgot?
                 </Link>
               </div>
               <input
                 type="password"
                 className="kindle-input"
+                name="password"
                 value={password}
-                onChange={e => setPassword(e.target.value)}
+                onChange={function(e){ setPassword(e.target.value); }}
                 required
                 autoComplete="current-password"
                 placeholder="••••••••"
@@ -79,7 +81,7 @@ export function HomePage() {
             </button>
           </form>
           <div className="text-center pt-2 border-t border-black/10">
-            <Link to="/register" className="text-xs font-bold uppercase tracking-tighter underline underline-offset-4 hover:bg-black hover:text-white p-1">
+            <Link to="/register" style={{fontSize: '12px'}} className="font-bold uppercase tracking-tighter underline underline-offset-4 hover:bg-black hover:text-white p-1">
               Claim a unique username
             </Link>
           </div>
