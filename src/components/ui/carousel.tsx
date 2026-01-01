@@ -76,11 +76,13 @@ const Carousel = React.forwardRef<
     }, [])
 
     const scrollPrev = React.useCallback(() => {
-      api?.scrollPrev()
+      if (api == null) return;
+      api.scrollPrev()
     }, [api])
 
     const scrollNext = React.useCallback(() => {
-      api?.scrollNext()
+      if (api == null) return;
+      api.scrollNext()
     }, [api])
 
     const handleKeyDown = React.useCallback(
@@ -114,7 +116,8 @@ const Carousel = React.forwardRef<
       api.on("select", onSelect)
 
       return () => {
-        api?.off("select", onSelect)
+        if (api == null) return;
+        api.off("select", onSelect)
       }
     }, [api, onSelect])
 
@@ -125,7 +128,7 @@ const Carousel = React.forwardRef<
           api: api,
           opts,
           orientation:
-            orientation || (opts?.axis === "y" ? "vertical" : "horizontal"),
+            orientation || (opts == null || opts.axis != "y" ? "horizontal" : "vertical"),
           scrollPrev,
           scrollNext,
           canScrollPrev,

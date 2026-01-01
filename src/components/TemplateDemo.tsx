@@ -21,8 +21,8 @@ export function TemplateDemo() {
       fetch('/api/demo').then((res) => res.json()),
     ])
       .then(([counterData, itemsData]: [ApiResponse<number>, ApiResponse<DemoItem[]>]) => {
-        if (counterData.success) setCounter(counterData.data ?? 0)
-        if (itemsData.success) setDemoItems(itemsData.data ?? [])
+        if (counterData.success) setCounter(counterData.data != null ? counterData.data : 0)
+        if (itemsData.success) setDemoItems(itemsData.data != null ? itemsData.data : [])
       })
       .finally(() => setLoading(false))
   }, [])

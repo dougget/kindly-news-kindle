@@ -15,14 +15,14 @@ export function DiscoverFeeds({ onAdd, existingUrls }: DiscoverFeedsProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [adding, setAdding] = useState<string | null>(null);
   // Safe access for Vite env
-  const API_KEY = (import.meta as any).env?.VITE_NEWSAPI_KEY || '';
+  const API_KEY = ((import.meta as any).env == null ? undefined : (import.meta as any).env.VITE_NEWSAPI_KEY) || '';
   const { data, isLoading, error } = useQuery({
     queryKey: ['news-sources'],
     queryFn: async () => {
       const response = await fetch(`https://newsapi.org/v2/sources?language=en&apiKey=${API_KEY}`);
       if (!response.ok) {
         const errData = await response.json().catch(() => ({ message: 'Failed to fetch' }));
-        throw new Error(errData.message || 'Failed to fetch sources');
+        throw new Error((errData == null ? undefined : errData.message) || 'Failed to fetch sources');
       }
       const result = await response.json() as NewsApiSourcesResponse;
       return result.sources;

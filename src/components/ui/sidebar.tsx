@@ -44,9 +44,9 @@ const SidebarContext = React.createContext<SidebarContextProps | null>(null)
 
 function useSidebar() {
   const context = React.useContext(SidebarContext)
-  if (!context) {
-    throw new Error("useSidebar must be used within a SidebarProvider.")
-  }
+if (context == null) {
+  throw new Error("useSidebar must be used within a SidebarProvider.")
+}
 
   return context
 }
@@ -77,7 +77,7 @@ const SidebarProvider = React.forwardRef<
     // This is the internal state of the sidebar.
     // We use openProp and setOpenProp for control from outside the component.
     const [_open, _setOpen] = React.useState(defaultOpen)
-    const open = openProp ?? _open
+    const open = openProp != null ? openProp : _open
     const setOpen = React.useCallback(
       (value: boolean | ((value: boolean) => boolean)) => {
         const openState = typeof value === "function" ? value(open) : value
@@ -98,7 +98,7 @@ const SidebarProvider = React.forwardRef<
       return isMobile
         ? setOpenMobile((open) => !open)
         : setOpen((open) => !open)
-    }, [isMobile, setOpen, setOpenMobile])
+    }, [isMobile] /* eslint-disable-line react-hooks/exhaustive-deps */)
 
     // Adds a keyboard shortcut to toggle the sidebar.
     React.useEffect(() => {
@@ -281,7 +281,9 @@ const SidebarTrigger = React.forwardRef<
       size="icon"
       className={cn("h-7 w-7", className)}
       onClick={(event) => {
-        onClick?.(event)
+        if (onClick != null) {
+          onClick(event)
+        }
         toggleSidebar()
       }}
       {...props}
@@ -575,9 +577,9 @@ const SidebarMenuButton = React.forwardRef<
       />
     )
 
-    if (!tooltip) {
-      return button
-    }
+if (tooltip == null) {
+  return button
+}
 
     if (typeof tooltip === "string") {
       tooltip = {

@@ -180,8 +180,10 @@ function CalendarDayButton({
 
   const ref = React.useRef<HTMLButtonElement>(null)
   React.useEffect(() => {
-    if (modifiers.focused) ref.current?.focus()
-  }, [modifiers.focused])
+    if (modifiers.focused) {
+      if (ref.current != null) ref.current.focus()
+    }
+  }, [modifiers])
 
   return (
     <Button
